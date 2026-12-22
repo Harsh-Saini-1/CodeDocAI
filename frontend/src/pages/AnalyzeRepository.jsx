@@ -1,203 +1,336 @@
-import { Coverage } from '../components/Scans';
-import { useState } from 'react';
-import { FolderSearch, AlertCircle, Files, FunctionSquare, Box, FileCode } from 'lucide-react';
-import Loading from '../components/common/Loading';
-import ErrorMessage from '../components/common/ErrorMessage';
-import MetricCard from '../components/common/MetricCard';
-import StatusBadge from '../components/common/StatusBadge';
-import { analyzeRepository } from '../services/repositoryService';
-
-export default function AnalyzeRepository() {
-  const [repoPath, setRepoPath] = useState('');
-  const [fileType, setFileType] = useState('all');
-  const [phase,setPhase] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [result, setResult] = useState(null);
-
-  async function handleSubmit(e) {
+import { targetLink } from '../data';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Github,
+  ScanLine,
+  Braces,
+  Boxes,
+  BookOpen,
+  Files,
+  FileCode2,
+  Folder,
+  LoaderCircle,
+  ArrowRight,
+} from 'lucide-react';
+import { Card, Head, Table, Badge, Select, Stats, Loading, ErrorBox } from '../ui';
+import { coverage, repoUrl, useFetch } from '../data';
+import { sections, useSpace } from '../workspace';
+import { apiFetch } from '../services/api';
+export function Run({ generate = false, children }) {
+  const [params] = useSearchParams(),
+    id = params.get('job'),
+    file = params.get('file');
+  const { repo, scope, refresh, select } = useSpace();
+  const chosen = params.get('repo') || repo;
+  const [url, setUrl] = useState(chosen ? repoUrl(chosen) : ''),
+    [type, setType] = useState(file ? 'all' : scope);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const nav = useNavigate(),
+    path = generate ? '/generate' : '/analyze';
+  const {
+    data,
+    error: failed,
+    retry,
+  } = useFetch(id ? '/api/jobs/' + encodeURIComponent(id) : null);
+  const waiting = data && ['queued', 'running'].includes(data.state);
+  useEffect(() => {
+    if (waiting) {
+      const timer = setTimeout(retry, 2100);
+      return () => clearTimeout(timer);
+    }
+    if (data) refresh();
+  }, [data, waiting, retry, refresh]);
+  async function submit(e) {
     e.preventDefault();
-    if (!repoPath.trim()) return;
-
-    setPhase('Submitting…');
-    setLoading(true);
-    setError(null);
-    setResult(null);
-
+    const form = new FormData(e.currentTarget),
+      body = { repo_path: url.trim(), file_type: type };
+    if (generate)
+      Object.assign(body, {
+        max_items: file ? 1 : Number(form.get('limit')),
+        consent: form.has('consent'),
+        include_existing: !!file || form.has('existing'),
+      });
+    if (file)
+      Object.assign(body, {
+        target_file: file,
+        target_name: params.get('name'),
+        target_line: Number(params.get('line')),
+        regenerate: params.has('fresh'),
+      });
+    setError('');
+    setBusy(true);
     try {
-      const data = await analyzeRepository(repoPath.trim(), fileType, setPhase);
-      setResult(data);
+      const job = await apiFetch('/api/jobs/' + (generate ? 'generate' : 'analyze'), {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      select('');
+      refresh();
+      nav(path + '?job=' + job.id);
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
-
-  return (
-    <div className="space-y-6 max-w-5xl">
-      <div>
-        <h2 className="text-xl font-bold text-slate-100">Analyze Repository</h2>
-        <p className="text-sm text-slate-400 mt-1">
-          Scan a Python repository to discover files, functions, and classes.
-        </p>
-      </div>
-
-      {/* Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-5 space-y-4"
-      >
-        <div>
-          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
-            Public GitHub repository URL <span className="text-red-400">*</span>
-          </label>
-          <input
-            type="text"
-            value={repoPath}
-            onChange={(e) => setRepoPath(e.target.value)}
-            placeholder="https://github.com/owner/repository"
-            required
-            className="w-full px-3 py-2.5 rounded-lg border border-slate-600 bg-slate-900 text-slate-200 text-sm placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 transition-colors"
-          />
-          <p className="mt-1 text-xs text-slate-500">Public GitHub repositories only. Code is scanned without executing it.</p>
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5">
-            File Type
-          </label>
-          <div className="flex gap-3">
-            {[
-              { value: 'all', label: 'All Files' },
-              { value: 'application', label: 'Application Only' },
-              { value: 'tests', label: 'Tests Only' },
-            ].map(({ value, label }) => (
-              <label key={value} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="fileType"
-                  value={value}
-                  checked={fileType === value}
-                  onChange={(e) => setFileType(e.target.value)}
-                  className="accent-blue-500"
-                />
-                <span className="text-sm text-slate-300">{label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading || !repoPath.trim()}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-500 text-white text-sm font-semibold transition-colors"
+  const title = generate ? 'Documentation generator' : 'New analysis';
+  if (id)
+    return (
+      <>
+        <Head
+          title={generate ? 'Documentation studio' : 'Analysis results'}
+          desc={data?.result?.repository || 'Repository job'}
         >
-          <FolderSearch className="w-4 h-4" />
-          {loading ? 'Analyzing...' : 'Analyze Repository'}
+          <Link to={path} className="btn">
+            {title}
+          </Link>
+        </Head>
+        {failed ? (
+          <ErrorBox error={failed} retry={retry} />
+        ) : !data || waiting ? (
+          <Loading label={data?.phase || 'Preparing results…'} />
+        ) : data.state === 'failed' ? (
+          <ErrorBox error={data.result.detail} />
+        ) : (
+          <>
+            {data.result.errors?.map((e, i) => (
+              <ErrorBox key={i} error={e.file + ' · ' + e.error} />
+            ))}
+            {children(data.result)}
+          </>
+        )}
+      </>
+    );
+  return (
+    <>
+      <Head
+        title={title}
+        desc={
+          generate
+            ? 'Generate and verify Google-style docstrings for public Python functions.'
+            : 'Inspect documentation coverage without executing repository code.'
+        }
+      />
+      <div className="duo">
+        <Card title="Public repository">
+          <form onSubmit={submit} className="stack">
+            <label>
+              GitHub repository URL
+              <input
+                key={chosen}
+                type="url"
+                name="url"
+                required
+                readOnly={!!file}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://github.com/owner/repository"
+              />
+            </label>
+            {file ? (
+              <div className="notice">
+                <b>{params.get('name')}()</b>
+                <p>
+                  {file} · line {params.get('line')}
+                </p>
+                {params.has('fresh') && 'A fresh review will skip the saved result.'}
+              </div>
+            ) : (
+              <label>
+                Files to analyze
+                <Select
+                  label="Files to analyze"
+                  options={sections}
+                  value={type}
+                  onChange={setType}
+                />
+              </label>
+            )}
+            {generate && (
+              <>
+                {!file && (
+                  <>
+                    <label>
+                      Maximum functions
+                      <input
+                        required
+                        type="number"
+                        name="limit"
+                        min="1"
+                        max="10"
+                        defaultValue="1"
+                      />
+                    </label>
+                    <label className="row">
+                      <input name="existing" type="checkbox" defaultChecked />
+                      Include outdated Google-style docstrings
+                    </label>
+                  </>
+                )}
+                <label className="check">
+                  <input type="checkbox" name="consent" required />I have permission to send this
+                  public, non-confidential code to Gemini and store the reviewed functions in my
+                  scan history. Free-tier submissions may be used to improve Google products.
+                </label>
+              </>
+            )}
+            <ErrorBox error={error} />
+            <button disabled={busy} className="primary self-start">
+              {busy ? <LoaderCircle className="spin" /> : <ScanLine />}
+              {busy
+                ? 'Submitting…'
+                : generate
+                  ? params.has('fresh')
+                    ? 'Regenerate suggestion'
+                    : 'Generate documentation'
+                  : 'Scan repository'}
+            </button>
+          </form>
+        </Card>
+        <Card title="Scan details">
+          <div className="stack">
+            <b className="row">
+              <Github />
+              {url.replace(/^https:\/\/github.com\//i, '') || 'No repository selected'}
+            </b>
+            <p>Default branch · Python only</p>
+            <p>Up to 500 files, 256 KB per file and 12 MB of Python source.</p>
+            <hr />
+            <p>
+              {generate
+                ? 'Each function gets static checks, an independent Gemini review and up to two revisions. Export patches only after review.'
+                : 'No source is sent to Gemini during analysis. You can generate a suggestion for a specific issue after scanning.'}
+            </p>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+function Tree({ files, choose, current }) {
+  const tree = new Map();
+  for (const file of files) {
+    const parts = file.replaceAll('\\', '/').split('/');
+    let node = tree;
+    parts.forEach((part, i) => {
+      if (!node.has(part)) node.set(part, i === parts.length - 1 ? file : new Map());
+      node = node.get(part);
+    });
+  }
+  const build = (map) =>
+    Array.from(map, ([name, value]) =>
+      typeof value === 'string' ? (
+        <button
+          key={name}
+          className={current === value ? 'chosen' : ''}
+          onClick={() => choose(value)}
+        >
+          <FileCode2 />
+          {name}
         </button>
-      </form>
-
-      {/* Loading */}
-      {loading && <Loading message={phase} />}
-
-      {/* Error */}
-      {error && <ErrorMessage message={error} />}
-
-      {/* Results */}
-      {result && !loading && (
-        <div className="space-y-5">
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-slate-100">Analysis Results</h3>
-            <span className="text-sm text-slate-400">— {result.repository}</span>
-            <StatusBadge status={fileType} />
-          </div>
-
-          {/* Summary metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <MetricCard
-              title="Total Files"
-              value={result.summary?.total_files ?? result.files?.length ?? 0}
-              icon={Files}
-              color="blue"
-            />
-            <MetricCard
-              title="Total Functions"
-              value={result.summary?.total_functions ?? result.functions?.length ?? 0}
-              icon={FunctionSquare}
-              color="violet"
-            />
-            <MetricCard
-              title="Total Classes"
-              value={result.summary?.total_classes ?? result.classes?.length ?? 0}
-              icon={Box}
-              color="cyan"
-            />
-            <MetricCard
-              title="Documented Fns"
-              value={result.summary?.documented_functions ?? '—'}
-              subtitle={`of ${result.summary?.total_functions ?? '?'} total`}
-              icon={FileCode}
-              color="emerald"
-            />
-          </div>
-
-          <Coverage result={result}/>
-          {result.summary && (
-            <div className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-4">
-              <h4 className="text-sm font-semibold text-slate-300 mb-3">Summary Details</h4>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-y-2 gap-x-6 text-sm">
-                {[
-                  ['Application Files', result.summary.application_files],
-                  ['Test Files', result.summary.test_files],
-                  ['Undocumented Functions', result.summary.undocumented_functions],
-                  ['Documented Classes', result.summary.documented_classes],
-                  ['Undocumented Classes', result.summary.undocumented_classes],
-                ].map(([label, val]) => (
-                  <div key={label} className="flex justify-between gap-2">
-                    <span className="text-slate-400">{label}</span>
-                    <span className="text-slate-200 font-medium">{val ?? '—'}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Files list */}
-          {result.files?.length > 0 && (
-            <div className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-4">
-              <h4 className="text-sm font-semibold text-slate-300 mb-3">
-                Detected Files ({result.files.length})
-              </h4>
-              <div className="max-h-60 overflow-y-auto space-y-1">
-                {result.files.map((f) => (
-                  <div key={f} className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-                    <FileCode className="w-3 h-3 text-blue-400 flex-shrink-0" />
-                    {f}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Errors */}
-          {result.errors?.length > 0 && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-              <h4 className="text-sm font-semibold text-amber-400 mb-2 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" />
-                Parse Errors ({result.errors.length})
-              </h4>
-              <div className="space-y-1">
-                {result.errors.map((e, i) => (
-                  <p key={i} className="text-xs text-amber-300 font-mono">
-                    {e.file}: {e.error}
-                  </p>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      ) : (
+        <details open key={name}>
+          <summary>
+            <Folder />
+            {name}
+          </summary>
+          <div className="pl-3">{build(value)}</div>
+        </details>
+      ),
+    );
+  return (
+    <div className="tree">
+      <button className={!current ? 'chosen' : ''} onClick={() => choose('')}>
+        All files
+      </button>
+      {build(tree)}
     </div>
   );
+}
+function Results({ result: r }) {
+  const [query, search] = useState(''),
+    [file, set] = useState(''),
+    [kind, filter] = useState('');
+  const s = r.summary;
+  const rows = [
+    ...r.functions.map((f) => ({ ...f, kind: 'Function' })),
+    ...r.classes.map((c) => ({ ...c, kind: 'Class' })),
+  ].filter(
+    (f) =>
+      (!file || f.file === file) &&
+      (!kind || kind === f.kind) &&
+      (f.name + ' ' + f.file).toLowerCase().includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <Stats
+        items={[
+          [Files, 'Files', s.total_files],
+          [Braces, 'Functions', s.total_functions],
+          [Boxes, 'Classes', s.total_classes],
+          [BookOpen, 'Coverage', coverage(s)],
+        ]}
+      />
+      <div className="split">
+        <Card title="File tree">
+          <Tree files={r.files} current={file} choose={set} />
+        </Card>
+        <Card
+          title="Symbols"
+          action={
+            <Select
+              label="Symbol type"
+              options={[['', 'All symbols'], 'Function', 'Class']}
+              value={kind}
+              onChange={filter}
+            />
+          }
+        >
+          <p className="mb-4">
+            {s.undocumented_functions} missing · {s.stale_functions} outdated functions across this
+            scan
+          </p>
+          <input
+            className="mb-4"
+            type="search"
+            aria-label="Search symbols"
+            placeholder="Find a function, class or file"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <Table
+            headers={['Symbol', 'Type', 'Documentation', '']}
+            rows={rows.map((f) => [
+              <>
+                <code>{f.name}</code>
+                <small>
+                  {f.file} · {f.line}
+                </small>
+              </>,
+              f.kind,
+              <>
+                <Badge tone={f.issue === 'stale' ? 'bad' : f.has_docstring ? 'good' : 'warn'}>
+                  {f.issue === 'stale' ? 'Outdated' : f.has_docstring ? 'Present' : 'Missing'}
+                </Badge>
+                {f.warnings?.map((w) => (
+                  <small key={w}>{w}</small>
+                ))}
+              </>,
+              f.issue && (
+                <Link to={targetLink(r.repository, f)}>
+                  Generate <ArrowRight />
+                </Link>
+              ),
+            ])}
+          />
+        </Card>
+      </div>
+    </>
+  );
+}
+export default function Analysis() {
+  const { repo } = useSpace();
+  return <Run key={repo}>{(r) => <Results result={r} />}</Run>;
 }

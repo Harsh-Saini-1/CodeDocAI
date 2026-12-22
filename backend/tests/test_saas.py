@@ -193,6 +193,33 @@ def test_generation_pipeline(tmp_path, monkeypatch):
             assert result["usage"]["tokens"] == calls * 50
             assert result["suggestions"][0]["patch"]
             assert result["suggestions"][0]["final_status"] == "approved"
+        payload = {
+            "repo_path": URL,
+            "consent": True,
+            "target_file": "sample.py",
+            "target_line": 1,
+            "target_name": "double",
+            "max_items": 1,
+            "regenerate": True,
+        }
+        fresh = client.post("/api/documentation/generate", json=payload)
+        assert fresh.json()["usage"]["calls"] == 2
+        suggestion = fresh.json()["suggestions"][0]
+        assert (
+            suggestion["source"].startswith("def double")
+            and "other" not in suggestion["source"]
+        )
+        feed = client.get("/api/workspace").json()
+        assert len(feed) == 3 and feed[0]["reviews"][0]["score"] == 92
+        assert "source" not in feed[0]["reviews"][0]
+        payload["target_name"] = "changed"
+        assert (
+            client.post("/api/documentation/generate", json=payload).status_code == 400
+        )
+        payload["max_items"] = 2
+        assert (
+            client.post("/api/documentation/generate", json=payload).status_code == 400
+        )
 
 
 @pytest.mark.skipif(
@@ -221,6 +248,8 @@ def test_cloud_api(tmp_path, monkeypatch):
             "/api/jobs/analyze", headers=a, json={"repo_path": URL}
         ).json()["id"]
         assert client.get("/api/jobs", headers=b).json() == []
+        assert client.get("/api/workspace", headers=b).json() == []
+        assert client.get("/api/workspace", headers=a).json()[0]["id"] == key
         assert client.get("/api/jobs/" + key, headers=b).status_code == 404
         for _ in range(60):
             row = client.get("/api/jobs/" + key, headers=a).json()

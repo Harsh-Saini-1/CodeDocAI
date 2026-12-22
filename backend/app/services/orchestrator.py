@@ -36,6 +36,8 @@ def orchestrate_repository_docs(
     repository_label=None,
     include_existing=False,
     progress=None,
+    target=None,
+    regenerate=False,
 ):
     root = Path(repo_path).resolve()
 
@@ -74,6 +76,12 @@ def orchestrate_repository_docs(
                 if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
 
+                if target and (relative_path.as_posix(), node.lineno, node.name) != (
+                    target[0].replace("\\", "/"),
+                    target[1],
+                    target[2],
+                ):
+                    continue
                 existing = ast.get_docstring(node)
                 if existing and not include_existing:
                     continue
@@ -128,7 +136,7 @@ def orchestrate_repository_docs(
                             ["review-v1", model or configured_model(), function_source]
                         ).encode()
                     ).hexdigest()
-                    cached = cached_review(digest)
+                    cached = None if regenerate else cached_review(digest)
                     if cached:
                         (
                             docstring,
@@ -214,6 +222,7 @@ def orchestrate_repository_docs(
                         "cached": bool(cached),
                         "docstring": docstring,
                         "original_docstring": existing,
+                        "source": function_source,
                         "severity": "high" if existing else "medium",
                         "patch": make_patch(relative_path, source, node, docstring)
                         if final_status == "approved"
@@ -265,6 +274,10 @@ def orchestrate_repository_docs(
         except (RecursionError, SyntaxError, UnicodeDecodeError, OSError) as error:
             errors.append({"file": str(relative_path), "error": str(error)})
 
+    if target and not attempted and not errors:
+        raise ValueError(
+            "Function changed or no longer needs documentation. Scan again."
+        )
     return {
         "repository": repository_name,
         "file_type": file_type,

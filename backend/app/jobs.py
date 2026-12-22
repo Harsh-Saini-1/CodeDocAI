@@ -108,3 +108,62 @@ def worker(stop, run):
         except Exception:
             logging.getLogger(__name__).exception("Queue worker failed")
             stop.wait(3)
+
+
+def workspace():
+    """Compact activity feed. Source and generated text stay on the detail route."""
+    items = []
+    seen = set()
+    budget = 1000
+    with transaction() as q:
+        rows = q(
+            """SELECT id,kind,state,phase,created,payload,result FROM jobs
+            WHERE owner_id=? ORDER BY created DESC,id DESC LIMIT 60""",
+            (tenant.get(),),
+        )
+        for row in rows:
+            config = json.loads(row["payload"])
+            data = json.loads(row["result"] or "{}")
+            repo = data.get("repository") or config["repo_path"].strip().rstrip(
+                "/"
+            ).split("github.com/")[-1].removesuffix(".git")
+            item = {k: row[k] for k in ("id", "kind", "state", "phase", "created")}
+            item.update(
+                repo=repo,
+                scope=config.get("file_type", "all"),
+                error=data.get("detail"),
+                summary=data.get("summary"),
+                errors=len(data.get("errors", [])),
+            )
+            if item["summary"] and repo.lower() not in seen:
+                seen.add(repo.lower())
+                issues = []
+                for fn in data.get("functions", []):
+                    if not budget:
+                        break
+                    if fn.get("issue"):
+                        issues.append(
+                            {
+                                k: fn.get(k)
+                                for k in ("file", "name", "line", "issue", "warnings")
+                            }
+                        )
+                        budget -= 1
+                item["issues"] = issues
+            item["reviews"] = [
+                dict(
+                    file=s["file"],
+                    name=s["function"],
+                    line=s["line"],
+                    issue=s["issue_type"],
+                    score=s["verification"].get("quality_score"),
+                    approved=s["final_status"] == "approved",
+                    valid=s["validation"]["is_valid"],
+                    verified=s["verification"]["approved"],
+                    revisions=s["revision_attempts"],
+                    index=i,
+                )
+                for i, s in enumerate(data.get("suggestions", []))
+            ]
+            items.append(item)
+    return items

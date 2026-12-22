@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { FileCode2, GitBranch, ScanLine, FileDiff } from 'lucide-react';
+import Landing from './Landing';
+import { Logo } from './ui';
+import { ArrowLeft, MailCheck } from 'lucide-react';
+import { cloneElement } from 'react';
 import { auth } from './services/auth';
 import { apiFetch } from './services/api';
 
 export default function Access({ children }) {
   const [session, setSession] = useState(null);
+  const [opened, setOpened] = useState(false);
   const [demo, setDemo] = useState(false);
   const [message, setMessage] = useState('');
   const [signup, setSignup] = useState(false);
@@ -19,13 +23,15 @@ export default function Access({ children }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (auth) {
-      const {data} = auth.onAuthStateChange((_, next) => setSession(next));
+      const { data } = auth.onAuthStateChange((_, next) => setSession(next));
       return () => data.subscription.unsubscribe();
     }
-    apiFetch('/').then(info => {
-      if (!info.local) setMessage('This deployment needs Supabase browser settings.');
-      else if (sessionStorage.getItem('demo')) setDemo(true);
-    }).catch(e => setMessage(e.message));
+    apiFetch('/')
+      .then((info) => {
+        if (!info.local) setMessage('This deployment needs Supabase browser settings.');
+        else if (sessionStorage.getItem('demo')) setDemo(true);
+      })
+      .catch((e) => setMessage(e.message));
   }, []);
 
   async function enter(event) {
@@ -36,7 +42,7 @@ export default function Access({ children }) {
     try {
       if (!auth) {
         if (!(await apiFetch('/')).local) throw Error('Configure Supabase before signing in.');
-        sessionStorage.setItem('demo','1');
+        sessionStorage.setItem('demo', '1');
         setDemo(true);
         return;
       }
@@ -55,7 +61,7 @@ export default function Access({ children }) {
         setMessage('Enter both your email address and password.');
         return;
       }
-      const {data,error} = signup
+      const { data, error } = signup
         ? await auth.signUp({ email, password, options })
         : await auth.signInWithPassword({ email, password });
       if (error?.code === 'email_not_confirmed') {
@@ -63,49 +69,131 @@ export default function Access({ children }) {
         return;
       }
       if (error) throw error;
-      if (!data.session) { setPending(email); setWait(60); }
+      if (!data.session) {
+        setPending(email);
+        setWait(60);
+      }
     } catch (e) {
       if (e.code === 'over_email_send_rate_limit' || /email rate limit/i.test(e.message)) {
         setWait(60);
-        setMessage('Supabase reached its email limit. Check your inbox and spam for an earlier link. If none arrived, wait about an hour before trying again. For built-in email, use your Supabase team address.');
+        setMessage(
+          'Supabase reached its email limit. Check your inbox and spam for an earlier link. If none arrived, wait about an hour before trying again. For built-in email, use your Supabase team address.',
+        );
       } else {
         setMessage(e.message);
       }
+    } finally {
+      setBusy(false);
     }
-    finally { setBusy(false); }
   }
 
-  if (demo || session) return <div key={session?.user.id || 'local'}>{children}</div>;
-  return <main className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top_left,#162e53,transparent_66%)] grid place-content-center px-6 py-14">
-    <div className="max-w-5xl grid md:grid-cols-[1.6fr_1fr] gap-12 items-center">
-      <section>
-        <div className="flex gap-2 items-center font-semibold text-lg"><FileCode2 className="text-blue-400"/> CodeDocAI</div>
-        <h1 className="text-4xl lg:text-6xl font-semibold tracking-tight mt-12 leading-tight">Find Python docs<br/>that fell <span className="text-blue-400">out of sync.</span></h1>
-        <p className="text-slate-300 mt-5 leading-7 max-w-md">Check coverage on a public GitHub repository. Review Gemini suggestions against the source before exporting a patch.</p>
-        <div className="mt-10 flex flex-wrap gap-5 text-sm text-slate-400">
-          {[[GitBranch,'Public repos'],[ScanLine,'Static checks'],[FileDiff,'Patch review']].map(([Icon,label])=><span key={label} className="flex items-center gap-2"><Icon size={16}/>{label}</span>)}
+  if (demo || session)
+    return cloneElement(children, { key: session?.user.id || 'local', user: session?.user });
+  if (!opened)
+    return (
+      <Landing
+        cloud={!!auth}
+        go={(create) => {
+          setSignup(!!auth && create);
+          setOpened(true);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  return (
+    <main className="auth">
+      <form className="card stack" onSubmit={enter}>
+        <button
+          type="button"
+          className="plain self-start"
+          onClick={() => {
+            setOpened(false);
+            setPending('');
+            setMessage('');
+          }}
+        >
+          <ArrowLeft /> Home
+        </button>
+        <Logo />
+        <div>
+          <h1>
+            {pending
+              ? 'Check your email'
+              : signup
+                ? 'Create your account'
+                : auth
+                  ? 'Welcome back'
+                  : 'Local workspace'}
+          </h1>
+          <p>
+            {pending
+              ? 'Open the confirmation link for ' +
+                pending +
+                ' and sign in. Check your spam folder too.'
+              : signup
+                ? 'Use an email you can access to confirm your account.'
+                : auth
+                  ? 'Sign in to review your repositories.'
+                  : 'History is shared on this computer.'}
+          </p>
         </div>
-      </section>
-      <form className="rounded-2xl border border-slate-700 bg-slate-900 p-7 space-y-4 shadow-2xl" onSubmit={enter}>
-        <h2 className="text-xl font-semibold">{pending ? 'Check your email' : signup ? 'Create your account' : auth ? 'Sign in' : 'Local workspace'}</h2>
-        {pending ? <p className="text-sm text-slate-300 break-words">Check {pending} for a confirmation link. Once confirmed, sign in. Check your spam folder too.</p>
-          : auth ? <>
-            {signup && <p className="text-sm text-slate-300">Use an email you can access. We’ll send a confirmation link.</p>}
-            <label className="block text-sm text-slate-300">Email
-              <input type="email" name="email" autoComplete="email" required className="block w-full mt-2 bg-slate-950 rounded-lg border border-slate-700 p-3"/>
+        {auth && !pending && (
+          <>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@company.com"
+                required
+              />
             </label>
-            <label className="block text-sm text-slate-300">Password
-              <input type="password" name="password" autoComplete={signup ? 'new-password' : 'current-password'} required className="block w-full mt-2 bg-slate-950 rounded-lg border border-slate-700 p-3"/>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                required
+              />
             </label>
-          </> : <p className="text-sm text-slate-400">Scan public code locally without an account.</p>}
-        <button type="submit" disabled={busy || (sendingEmail && wait > 0)} className="w-full disabled:opacity-50 bg-blue-600 hover:bg-blue-500 rounded-lg p-3 font-medium text-white">{busy ? 'Connecting…' : sendingEmail && wait > 0 ? 'Email paused (' + wait + 's)' : pending ? 'Resend confirmation email' : signup ? 'Create account' : auth ? 'Sign in' : 'Open dashboard'}</button>
-        {auth && <button type="button" disabled={busy} className="w-full text-blue-300 text-sm" onClick={() => {
-          setSignup(!pending && !signup);
-          setPending('');
-          setMessage('');
-        }}>{pending || signup ? 'Back to sign in' : 'Create an account'}</button>}
-        {message && <p role="alert" className="text-sm text-amber-300">{message}</p>}
+          </>
+        )}
+        {message && (
+          <p role="alert" className="notice">
+            {message}
+          </p>
+        )}
+        <button className="primary" disabled={busy || (sendingEmail && wait > 0)}>
+          {pending && <MailCheck />}
+          {busy
+            ? 'Connecting…'
+            : sendingEmail && wait
+              ? 'Email paused (' + wait + 's)'
+              : pending
+                ? 'Resend confirmation email'
+                : signup
+                  ? 'Create account'
+                  : auth
+                    ? 'Sign in'
+                    : 'Open dashboard'}
+        </button>
+        {auth && (
+          <button
+            type="button"
+            disabled={busy}
+            className="plain"
+            onClick={() => {
+              setSignup(!pending && !signup);
+              setPending('');
+              setMessage('');
+            }}
+          >
+            {pending || signup ? 'Back to sign in' : 'Create an account'}
+          </button>
+        )}
       </form>
-    </div>
-  </main>;
+    </main>
+  );
 }

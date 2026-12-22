@@ -35,13 +35,14 @@ export async function apiFetch(path, options = {}) {
   try {
     response = await fetch(url, {
       ...options,
-      headers: { 'Content-Type': 'application/json', ...options.headers,
-        ...(token ? {Authorization: 'Bearer '+token} : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
     });
-  } catch (networkError) {
-    throw new Error(
-      'Cannot reach the backend. Make sure the server is running at ' + BASE_URL
-    );
+  } catch {
+    throw new Error('Cannot reach the backend. Make sure the server is running at ' + BASE_URL);
   }
 
   let data;
@@ -59,18 +60,3 @@ export async function apiFetch(path, options = {}) {
 }
 
 export { BASE_URL };
-
-export async function pollJob(id,onProgress) {
-  for (;;) {
-    const job = await apiFetch('/api/jobs/'+encodeURIComponent(id));
-    if (job.state === 'failed') throw Error(job.result.detail);
-    if (job.state === 'complete') return job.result;
-    onProgress(job.phase || 'Waiting for worker…');
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  }
-}
-
-export async function startJob(kind, options, onProgress) {
-  const job = await apiFetch('/api/jobs/'+kind,options);
-  return pollJob(job.id,onProgress);
-}

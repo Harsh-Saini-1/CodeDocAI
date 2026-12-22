@@ -70,6 +70,10 @@ class DocumentationRequest(BaseModel):
     file_type: str = Field(default="all", max_length=16)
     consent: bool = False
     include_existing: bool = True
+    target_file: str = Field(default="", max_length=1024)
+    target_line: int = Field(default=0, ge=0)
+    target_name: str = Field(default="", max_length=512)
+    regenerate: bool = False
 
 
 class RepositoryRequest(BaseModel):
@@ -101,6 +105,20 @@ def submit(kind, request, queued=False):
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     if kind == "generate":
+        if any(
+            (
+                request.target_file,
+                request.target_line,
+                request.target_name,
+                request.regenerate,
+            )
+        ) and not (
+            request.target_file
+            and request.target_name
+            and request.target_line
+            and request.max_items == 1
+        ):
+            raise HTTPException(400, "Select one function by file, name and line.")
         if not request.consent:
             raise HTTPException(
                 400, "Confirm you may send public source code to Gemini."
@@ -138,6 +156,14 @@ def run(key, kind, payload):
                     max_items=payload["max_items"],
                     file_type=payload["file_type"],
                     include_existing=payload["include_existing"],
+                    target=(
+                        payload["target_file"],
+                        payload["target_line"],
+                        payload["target_name"],
+                    )
+                    if payload.get("target_file")
+                    else None,
+                    regenerate=payload.get("regenerate", False),
                     progress=lambda message: jobs.phase(key, message),
                 )
                 result["usage"] = usage
@@ -174,6 +200,11 @@ def enqueue_analysis(request: RepositoryRequest):
 @app.post("/api/jobs/generate", status_code=202)
 def enqueue_generation(request: DocumentationRequest):
     return submit("generate", request, True)
+
+
+@app.get("/api/workspace")
+def workspace():
+    return jobs.workspace()
 
 
 @app.get("/api/jobs")

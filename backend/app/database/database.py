@@ -90,7 +90,7 @@ def cached_review(digest):
 def store_review(digest, result):
     with transaction() as q:
         q(
-            "INSERT INTO reviews VALUES (?,?,?) ON CONFLICT DO NOTHING",
+            "INSERT INTO reviews VALUES (?,?,?) ON CONFLICT(owner_id,digest) DO UPDATE SET result=excluded.result",
             (tenant.get(), digest, json.dumps(result)),
         )
 
