@@ -21,7 +21,8 @@ Baseline e41a054. Local suite 37 passed, 2 PostgreSQL tests skipped without TEST
 
 ## Before public release
 
-- [ ] Run the manual container build workflow or build locally on a Docker host. Docker is unavailable on this PC.
+- [x] Built both images in WSL and tested private Docker networking, PostgreSQL 17 role creation, repeat migrations, forced RLS, health checks, protected workspace and SPA routing with synthetic settings.
+- [x] Checked live Supabase email provider and local API rejection of anonymous and invalid sessions.
 - [ ] Confirm a hosted database and private staging environment under approved free limits. Test backup restoration.
 - [ ] Re-enable verified email signup for public use. Verify sign-in, sign-out and isolation with two real users. Test the hosted SPA on mobile and desktop.
 - [ ] Collect independent human semantic labels and review missed cases.

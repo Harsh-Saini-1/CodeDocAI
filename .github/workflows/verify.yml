@@ -40,5 +40,6 @@ jobs:
         run: npm ci && npm run lint && npm run build
       - name: Build images without publishing
         run: |
-          docker build -t codedocai-api backend
-          docker build -t codedocai-ui --build-arg VITE_API_BASE_URL=https://api.example.invalid --build-arg VITE_SUPABASE_URL=https://example.invalid --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci frontend
+          docker build -t codedocai-api:pilot backend
+          docker build -t codedocai-web:pilot --build-arg VITE_API_BASE_URL=https://api.example.invalid --build-arg VITE_SUPABASE_URL=https://example.invalid --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci frontend
+          bash verify-containers.sh

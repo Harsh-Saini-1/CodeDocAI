@@ -6,6 +6,20 @@ No service is provisioned by this repository. Keep billing disabled. Get approva
 
 ## 1. Configure PostgreSQL
 
+### Automated setup for a fresh Supabase schema
+
+Confirm the existing project is free. In Connect, copy the Session pooler URI on port 5432. Fill in the URL-encoded database password and save as SUPABASE_SETUP_URL in the ignored backend/.env only. Keep DATABASE_URL unchanged. Run from backend in the installed virtual environment after draining jobs.
+
+~~~sh
+python setup_supabase.py --activate
+~~~
+
+The script matches the project reference, verifies TLS, creates the restricted owner and private schema, migrates and checks forced RLS. Existing roles or schemas block fresh setup. If migration fails after provisioning, preserve SUPABASE_PENDING_URL and retry after fixing the issue. Activation keeps PREVIOUS_DATABASE_URL for rollback and removes the setup and pending URLs. Restart the API and check /health/ready. Local history stays in the old database. Never deploy the entire local environment file.
+
+For a live session check, temporarily set TEST_AUTH_EMAIL and TEST_AUTH_PASSWORD for a dedicated account in backend/.env. With the API on localhost port 8000 run python smoke_auth.py from backend. It tests password login, workspace access, logout and refresh rejection. Remove both credentials afterward. Missing credentials allow only the provider and unauthorized checks.
+
+### Manual alternative
+
 Use a dedicated database or the existing Supabase PostgreSQL project if it fits the free allowance. The app needs a dedicated login without superuser or BYPASSRLS. Never use the administrative postgres login as the runtime role. Use the database console as an administrator to prepare a new role and private schema if they do not exist. Set the password privately via the database administration interface or psql's interactive password prompt.
 
 ~~~sql
@@ -31,7 +45,7 @@ On existing installations use the current restricted schema owner. Keep codedoca
 | CORS_ORIGINS | Comma-separated exact frontend origins, no trailing slash |
 | GEMINI_API_KEY | Server secret. Omit for static-only scans |
 | GEMINI_MODEL | Available model, tested with gemini-3.1-flash-lite |
-| GEMINI_TIMEOUT_SECONDS | Default 60, bounded to 10–150 |
+| GEMINI_TIMEOUT_SECONDS | Default 60, bounded to 10â€“150 |
 | PORT | Container listener, default 8000 |
 
 Frontend build variables are VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. Only use an sb_publishable_ key. Never use a service role, database password or Gemini secret. Rebuild after changing the frontend values. Use the same Supabase project on both sides. Set the Supabase Site URL and allowed confirmation redirects to the exact app URL, including http://127.0.0.1:5173/ for local tests. Email autoconfirm is for controlled testing only. The browser must never decide whether a bearer token is valid.
@@ -39,9 +53,11 @@ Frontend build variables are VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPAB
 ## 3. Build without publishing
 
 ~~~powershell
-docker build -t codedocai-api ./backend
-docker build --build-arg VITE_API_BASE_URL --build-arg VITE_SUPABASE_URL --build-arg VITE_SUPABASE_PUBLISHABLE_KEY -t codedocai-web ./frontend
+docker build -t codedocai-api:pilot ./backend
+docker build --build-arg VITE_API_BASE_URL --build-arg VITE_SUPABASE_URL --build-arg VITE_SUPABASE_PUBLISHABLE_KEY -t codedocai-web:pilot ./frontend
 ~~~
+
+Run `bash verify-containers.sh` from the repository root after building both pilot tags. This uses disposable PostgreSQL 17 and an internal network without published ports. On the development PC use `wsl -d CodeDocAI-Docker -u root -- bash -lc "systemctl start docker && bash verify-containers.sh"`. Use synthetic public settings for verification and rebuild with actual public settings before staging.
 
 Supply the three public build variables in your shell. Inject backend secrets at runtime, never during image builds. Use Linux containers, one API replica, one worker and no overlapping active versions. The frontend serves port 80 with SPA fallback. The API reads PORT. For container development use a container-reachable database hostname, never assume container loopback reaches the host. The manual GitHub Actions workflow builds both images and runs tests without a push step. Only run within approved free CI allowances.
 

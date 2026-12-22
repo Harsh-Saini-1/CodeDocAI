@@ -8,3 +8,4 @@ tree-sitter-java==0.23.5
 tree-sitter-javascript==0.25.0
 tree-sitter-typescript==0.23.2
 pytest==9.2.0
+certifi==2026.11.20

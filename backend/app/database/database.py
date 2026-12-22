@@ -18,8 +18,18 @@ def get_connection():
         import psycopg
         from psycopg.rows import dict_row
 
+        from psycopg.conninfo import conninfo_to_dict
+        import certifi
+
+        url = os.environ["DATABASE_URL"]
+        options = conninfo_to_dict(url)
+        tls = {}
+        if options.get("host", "").endswith(".pooler.supabase.com"):
+            tls["sslmode"] = "verify-full"
+            tls["sslrootcert"] = options.get("sslrootcert") or certifi.where()
         return psycopg.connect(
-            os.environ["DATABASE_URL"],
+            url,
+            **tls,
             row_factory=dict_row,
             connect_timeout=8,
             prepare_threshold=None,
