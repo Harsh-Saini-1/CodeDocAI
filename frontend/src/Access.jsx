@@ -3,7 +3,7 @@ import Landing from './Landing';
 import { Logo } from './ui';
 import { ArrowLeft, MailCheck } from 'lucide-react';
 import { cloneElement } from 'react';
-import { auth } from './services/auth';
+import { auth, getAutoConfirm } from './services/auth';
 import { apiFetch } from './services/api';
 
 export default function Access({ children }) {
@@ -14,7 +14,16 @@ export default function Access({ children }) {
   const [signup, setSignup] = useState(false);
   const [pending, setPending] = useState('');
   const [wait, setWait] = useState(0);
-  const sendingEmail = Boolean(signup || pending);
+  const [autoConfirm, setAutoConfirm] = useState(null);
+  const sendingEmail = autoConfirm !== true && Boolean(signup || pending);
+  useEffect(() => {
+    if (!opened || !auth) return;
+    let active = true;
+    getAutoConfirm().then(value => {
+      if (active) setAutoConfirm(value);
+    });
+    return () => { active = false; };
+  }, [opened, signup]);
   useEffect(() => {
     if (!wait) return;
     const timer = setTimeout(() => setWait(wait - 1), 1000);
@@ -50,6 +59,13 @@ export default function Access({ children }) {
       const email = pending || fields.get('email').trim();
       const options = { emailRedirectTo: window.location.origin + '/' };
       if (pending) {
+        if (await getAutoConfirm() === true) {
+          setPending('');
+          setSignup(false);
+          setAutoConfirm(true);
+          setMessage('New accounts no longer need email confirmation. Try signing in with your existing password.');
+          return;
+        }
         const { error } = await auth.resend({ type: 'signup', email, options });
         if (error) throw error;
         setWait(60);
@@ -65,11 +81,26 @@ export default function Access({ children }) {
         ? await auth.signUp({ email, password, options })
         : await auth.signInWithPassword({ email, password });
       if (error?.code === 'email_not_confirmed') {
-        setPending(email);
+        if (await getAutoConfirm() === true) {
+          setAutoConfirm(true);
+          setMessage('This earlier signup still needs confirmation. To test immediately, create a new account with another email you own.');
+        } else {
+          setPending(email);
+        }
+        return;
+      }
+      if (signup && (error?.code === 'user_already_exists' || /already registered/i.test(error?.message || ''))) {
+        setSignup(false);
+        setMessage('That account already exists. Sign in with your original password.');
         return;
       }
       if (error) throw error;
-      if (!data.session) {
+      if (data.session) {
+        setSession(data.session);
+      } else if (autoConfirm === true) {
+        setSignup(false);
+        setMessage('No session was returned. Try signing in with your email and password.');
+      } else {
         setPending(email);
         setWait(60);
       }
@@ -131,7 +162,9 @@ export default function Access({ children }) {
                 pending +
                 ' and sign in. Check your spam folder too.'
               : signup
-                ? 'Use an email you can access to confirm your account.'
+                ? autoConfirm === true
+                  ? 'Use an email you own. New accounts open the dashboard without a confirmation email.'
+                  : 'Use an email you can access. If confirmation is required, we’ll show the next step.'
                 : auth
                   ? 'Sign in to review your repositories.'
                   : 'History is shared on this computer.'}
