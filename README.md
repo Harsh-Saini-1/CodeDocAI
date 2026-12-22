@@ -137,4 +137,4 @@ Human semantic correctness remains unmeasured. No live case needed revision, so 
 
 ## Deployment
 
-Follow the [private deployment guide](DEPLOYMENT.md) for PostgreSQL, Supabase Auth, Docker and environment configuration. Use the [release checklist](CHECKLIST.md) before enabling public access.
+Follow the [private deployment guide](DEPLOYMENT.md) for PostgreSQL, Supabase Auth, Docker and environment configuration. Use the [release gates](DEPLOYMENT.md#release-gates) before enabling public access.
