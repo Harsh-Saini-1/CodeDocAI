@@ -27,7 +27,7 @@ def check_config():
 
 
 async def authorize(request: Request):
-    if request.url.path == "/":
+    if request.url.path in {"/","/health/live","/health/ready"}:
         return
     if local():
         if request.client.host not in (

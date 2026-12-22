@@ -1,0 +1,127 @@
+[
+  {
+    "id": "py-missing",
+    "file": "sample.py",
+    "issue": "missing",
+    "source": "def clamp(n, low, high):\n    return max(low, min(high, n))",
+    "parameters": [
+      "n",
+      "low",
+      "high"
+    ],
+    "contract": "Return max(low,min(high,n)); do not claim range validation."
+  },
+  {
+    "id": "js-missing",
+    "file": "sample.js",
+    "issue": "missing",
+    "source": "export function first(items, fallback = null) { return items.length ? items[0] : fallback; }",
+    "parameters": [
+      "items",
+      "fallback"
+    ],
+    "contract": "Return the first item for nonempty input, else the fallback (default null)."
+  },
+  {
+    "id": "ts-missing",
+    "file": "sample.ts",
+    "issue": "missing",
+    "source": "export const label = (id: number, prefix?: string): string => (prefix ?? \"item\") + id;",
+    "parameters": [
+      "id",
+      "prefix"
+    ],
+    "contract": "Concatenate prefix and id, default prefix only on nullish input."
+  },
+  {
+    "id": "java-missing",
+    "file": "sample.java",
+    "issue": "missing",
+    "source": "class Example {\n  public int sum(int a, int b) { return a + b; }\n}",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "contract": "Return Java integer sum, no overflow checks."
+  },
+  {
+    "id": "py-stale",
+    "file": "sample.py",
+    "issue": "stale",
+    "source": "def inverse(x):\n    \"\"\"Invert.\n\n    Args:\n        old: Value.\n    \"\"\"\n    if x == 0: raise ValueError(\"zero\")\n    return 1 / x",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Reciprocal; raises ValueError on zero."
+  },
+  {
+    "id": "js-stale",
+    "file": "sample.js",
+    "issue": "stale",
+    "source": "/** Double.\n * @param old Value.\n */\nexport const twice = x => x * 2;",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Multiply x by two without additional checks."
+  },
+  {
+    "id": "ts-stale",
+    "file": "sample.ts",
+    "issue": "stale",
+    "source": "/** Find count.\n * @param old - Values.\n */\nexport function count(values: string[]): number { return values.length; }",
+    "parameters": [
+      "values"
+    ],
+    "contract": "Return array length, including duplicates."
+  },
+  {
+    "id": "java-stale",
+    "file": "sample.java",
+    "issue": "stale",
+    "source": "class Example {\n  /** Take absolute value.\n   * @param old Input\n   */\n  public int square(int x) { return x * x; }\n}",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Return x squared, not absolute value; no overflow check."
+  },
+  {
+    "id": "py-valid",
+    "file": "sample.py",
+    "issue": null,
+    "source": "async def echo(x):\n    \"\"\"Return the input.\n\n    Args:\n        x: Value.\n    \"\"\"\n    return x",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Return input unchanged."
+  },
+  {
+    "id": "js-valid",
+    "file": "sample.js",
+    "issue": null,
+    "source": "/** First.\n * @param {string[]} items Values.\n */\nfunction first(items){ return items[0]; }",
+    "parameters": [
+      "items"
+    ],
+    "contract": "Return first element."
+  },
+  {
+    "id": "ts-valid",
+    "file": "sample.ts",
+    "issue": null,
+    "source": "/** Echo.\n * @param x - Value.\n */\nfunction echo<T>(x:T):T {return x;}",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Return generic input."
+  },
+  {
+    "id": "java-valid",
+    "file": "sample.java",
+    "issue": null,
+    "source": "class A {\n  /** Double.\n   * @param x Value.\n   */\n  int twice(int x) {return x*2;}\n}",
+    "parameters": [
+      "x"
+    ],
+    "contract": "Multiply by two."
+  }
+]

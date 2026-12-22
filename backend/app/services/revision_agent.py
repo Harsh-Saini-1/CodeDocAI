@@ -1,5 +1,5 @@
 import ast
-from app.services.llm_client import generate_text
+from app.services.llm_client import generate_text, DOCUMENT, documentation_value
 
 
 def _extract_docstring(generated_text: str) -> str:
@@ -40,7 +40,7 @@ def revise_documentation(
     current_docstring: str,
     validation: dict,
     verification: dict,
-    model: str | None = None
+    model: str | None = None,
 ) -> str:
     """Revise a generated docstring using validation and verifier feedback."""
 
@@ -74,9 +74,11 @@ STRICT RULES:
 6. Do not confuse dictionary keys with function parameters.
 7. Preserve correct information from the existing docstring.
 8. Do not include a Raises section unless the source code supports it.
-9. Return only a valid Python triple-quoted docstring.
+9. Return JSON with documentation containing plain Google-style documentation without surrounding quotes.
 10. Do not return explanations or Markdown code fences.
 """
 
-    generated_text = generate_text(prompt, model, temperature=0.1)
-    return _extract_docstring(generated_text)
+    generated_text = generate_text(prompt, model, temperature=0.1, schema=DOCUMENT)
+    if generated_text.lstrip().startswith('"""'):
+        return _extract_docstring(generated_text)
+    return documentation_value(generated_text)

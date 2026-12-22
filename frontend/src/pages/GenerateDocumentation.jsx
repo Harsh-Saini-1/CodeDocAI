@@ -3,12 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Copy, Download, RefreshCw, FileCode2 } from 'lucide-react';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-python';
-import { targetLink } from '../data';
+import 'prismjs/components/prism-typescript';
+import 'prismjs/components/prism-java';
+import { targetLink, languageName } from '../data';
 import { Run } from './AnalyzeRepository';
 import { Card, Empty, Badge, Drawer } from '../ui';
 import { useSpace } from '../workspace';
 function Source({ s }) {
-  const code = Prism.highlight(s.source, Prism.languages.python, 'python');
+  const lang = s.language || 'python';
+  const code = Prism.highlight(s.source, Prism.languages[lang] || Prism.languages.plain, lang);
   return (
     <div className="source">
       <pre aria-hidden>
@@ -140,15 +143,19 @@ function Studio({ result: r }) {
         <Card title={s.function + '()'}>
           <Badge tone="warn">{s.issue_type === 'stale' ? 'Outdated' : 'Missing'}</Badge>
           <h3 className="my-4">Existing documentation</h3>
-          {s.original_docstring ? <pre>{s.original_docstring}</pre> : <p>No docstring present.</p>}
+          {s.original_docstring ? (
+            <pre>{s.original_docstring}</pre>
+          ) : (
+            <p>No documentation present.</p>
+          )}
           {s.source && (
             <>
-              <h3 className="my-4">Source · Python</h3>
+              <h3 className="my-4">Source · {languageName(s.language)}</h3>
               <Source s={s} />
             </>
           )}
         </Card>
-        <Card title="Suggested docstring">
+        <Card title={'Suggested ' + (s.style || 'docstring')}>
           <Review key={index} s={s} repo={r.repository} />
         </Card>
       </div>

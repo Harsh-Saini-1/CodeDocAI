@@ -1,0 +1,60 @@
+# Private deployment runbook
+
+## Release gates
+
+No service is provisioned by this repository. Keep billing disabled. Get approval before creating public endpoints or publishing a repository. Keep the pilot private until two real users have verified account isolation and email confirmation is enabled. Set ingress limits, account signup restrictions, resource limits, a retention policy and backups before wider access.
+
+## 1. Configure PostgreSQL
+
+Use a dedicated database or the existing Supabase PostgreSQL project if it fits the free allowance. The app needs a dedicated login without superuser or BYPASSRLS. Never use the administrative postgres login as the runtime role. Use the database console as an administrator to prepare a new role and private schema if they do not exist. Set the password privately via the database administration interface or psql's interactive password prompt.
+
+~~~sql
+CREATE ROLE codedocai_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE SCHEMA codedocai AUTHORIZATION codedocai_app;
+REVOKE ALL ON SCHEMA codedocai FROM PUBLIC;
+~~~
+
+On existing installations use the current restricted schema owner. Keep codedocai out of exposed data API schemas and avoid granting browser roles access. The server must own its tables to migrate and enforce policies. Use an encrypted PostgreSQL URI with certificate validation for a remote database. Prefer a direct or session-mode connection and confirm the provider's correct username for a custom role.
+
+**Migration:** Stop the old process after draining jobs. Back up the schema and verify the restore procedure on a disposable database. Startup serializes migration with a PostgreSQL advisory lock, creates missing tables and indexes, and adds missing owner, language, model and evaluation columns. Pre-migration reviews default to Python. It enables and forces RLS for documentation, reviews and jobs. Owner IDs are set transaction-locally from Supabase's verified user UUID. A server-only queue context can discover queued and running jobs across owners, then sets the job owner before updating. Never expose arbitrary SQL or database credentials to clients. This protects against missing query filters, not a compromised backend role. SQLite data stays separate.
+
+**Rollback:** A failed PostgreSQL migration rolls back within its transaction. For a release rollback after commit, stop traffic, restore the previous backup into a separate database, verify ownership and run the matching API version against it. Do not disable RLS on a live database. Preserve subsequent jobs separately for reconciliation.
+
+## 2. Configure private runtime settings
+
+| Backend setting | Value |
+| --- | --- |
+| APP_MODE | cloud |
+| DATABASE_URL | Dedicated PostgreSQL connection string |
+| SUPABASE_URL | HTTPS project origin |
+| SUPABASE_PUBLISHABLE_KEY | Project publishable key |
+| CORS_ORIGINS | Comma-separated exact frontend origins, no trailing slash |
+| GEMINI_API_KEY | Server secret. Omit for static-only scans |
+| GEMINI_MODEL | Available model, tested with gemini-3.1-flash-lite |
+| GEMINI_TIMEOUT_SECONDS | Default 60, bounded to 10–150 |
+| PORT | Container listener, default 8000 |
+
+Frontend build variables are VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. Only use an sb_publishable_ key. Never use a service role, database password or Gemini secret. Rebuild after changing the frontend values. Use the same Supabase project on both sides. Set the Supabase Site URL and allowed confirmation redirects to the exact app URL, including http://127.0.0.1:5173/ for local tests. Email autoconfirm is for controlled testing only. The browser must never decide whether a bearer token is valid.
+
+## 3. Build without publishing
+
+~~~powershell
+docker build -t codedocai-api ./backend
+docker build --build-arg VITE_API_BASE_URL --build-arg VITE_SUPABASE_URL --build-arg VITE_SUPABASE_PUBLISHABLE_KEY -t codedocai-web ./frontend
+~~~
+
+Supply the three public build variables in your shell. Inject backend secrets at runtime, never during image builds. Use Linux containers, one API replica, one worker and no overlapping active versions. The frontend serves port 80 with SPA fallback. The API reads PORT. For container development use a container-reachable database hostname, never assume container loopback reaches the host. The manual GitHub Actions workflow builds both images and runs tests without a push step. Only run within approved free CI allowances.
+
+## 4. Hosting candidate after approval
+
+- Use an existing free Supabase project for identity and private PostgreSQL if storage and connection limits permit.
+- A [Render free web service](https://render.com/docs/free) can use the backend directory and Dockerfile. Set the health probe to /health/ready. Free instances can sleep and have ephemeral storage. Keep persistent data in PostgreSQL. Cold starts and interrupted jobs make this a pilot configuration.
+- Use a [static site](https://render.com/docs/static-sites) with frontend as root, npm ci && npm run build as build command, dist as output and a rewrite from /* to /index.html. Confirm the plan is free before proceeding. Never add payment details or accept an upgrade.
+- Configure an exact HTTPS CORS origin and Supabase redirects once domains are known. Add deployment-level access restrictions before public routing. Verify the provider can avoid overlapping workers or drain all jobs before rollout.
+
+## 5. Acceptance checks
+
+1. GET /health/live and /health/ready return 200. Readiness checks worker liveness and database access. GET /api/workspace without a token returns 401. The root health summary reports configuration, not provider availability.
+2. Confirm email signup, sign-in and sign-out with two authorized accounts. Run a scan as A. As B verify the job is absent from history and GET /api/jobs/{id} returns 404.
+3. Run a public static scan, generate one synthetic or authorized function, review the patch and repeat to confirm zero additional provider calls. Confirm that quota errors do not trigger automatic retries.
+4. Check navigation, direct SPA deep links, mobile layout and worker restart recovery. Review database usage regularly. Job results include selected source and generated text. There is no automated deletion policy yet.

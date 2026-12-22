@@ -9,6 +9,23 @@ def make_patch(path, source, node, text):
     name = path.as_posix()
     if not re.fullmatch(r"[\w./ -]+", name) or not text.strip():
         return None
+    from app.analyzer.languages import Symbol, parse_tree, language_of, validate_comment
+
+    if isinstance(node, Symbol):
+        if not validate_comment(text, node.parameters, language_of(path))["is_valid"]:
+            return None
+        raw = source.encode()
+        indent = raw[: node.start].split(b"\n")[-1]
+        if indent.strip():
+            indent = b""
+        block = text.encode().replace(b"\n", b"\n" + indent)
+        sep = b"" if node.end > node.start else b"\n" + indent
+        patched = raw[: node.start] + block + sep + raw[node.end :]
+        try:
+            parse_tree(path, patched)
+        except SyntaxError:
+            return None
+        return unified(name, source, patched.decode())
     first = node.body[0]
     old = ast.get_docstring(node, clean=False)
     lines = source.split("\n")
@@ -40,6 +57,10 @@ def make_patch(path, source, node, text):
             return None
     except (SyntaxError, StopIteration, RecursionError):
         return None
+    return unified(name, source, changed)
+
+
+def unified(name, source, changed):
     diff = difflib.unified_diff(
         source.splitlines(True), changed.splitlines(True), "a/" + name, "b/" + name
     )

@@ -132,7 +132,7 @@ export default function Landing({ go, cloud }) {
         <section className="hero">
           <Mist />
           <div className="eyebrow">
-            <CodeXml /> Python documentation
+            <CodeXml /> Python · JavaScript · TypeScript · Java
           </div>
           <h1>
             Keep your docs
@@ -140,8 +140,8 @@ export default function Landing({ go, cloud }) {
             <span>in sync with code.</span>
           </h1>
           <p>
-            Scan a GitHub repository for missing and outdated docstrings. Review verified
-            suggestions and export the changes you trust.
+            Scan a GitHub repository for missing and outdated docs. Review verified suggestions and
+            export the changes you trust.
           </p>
           <div className="row justify-center">
             <button className="primary" onClick={() => go(true)}>
@@ -163,7 +163,7 @@ export default function Landing({ go, cloud }) {
           </div>
           <h2>From repository to reviewable patch</h2>
           <p>
-            CodeDocAI parses Python syntax without running your code. You decide whether to send
+            CodeDocAI parses source syntax without running your code. You decide whether to send
             selected public functions to Gemini.
           </p>
           <div className="steps">
@@ -171,7 +171,7 @@ export default function Landing({ go, cloud }) {
               [
                 ScanLine,
                 'Generate',
-                'Draft Google-style docstrings from individual Python functions.',
+                'Draft Google-style docstrings, JSDoc, TSDoc or Javadoc for individual functions.',
               ],
               [
                 ShieldCheck,

@@ -162,7 +162,12 @@ def test_generation_pipeline(tmp_path, monkeypatch):
         body = json.loads(request.data)
         assert "def other" not in str(body)
         output = '"""Double x.\\n\\nArgs:\\n    x: Number to double."""'
-        if "responseMimeType" in body["generationConfig"]:
+        assert body["generationConfig"]["responseMimeType"] == "application/json"
+        if "documentation" in body["generationConfig"]["responseSchema"]["properties"]:
+            output = json.dumps(
+                {"documentation": "Double x.\n\nArgs:\n    x: Number to double."}
+            )
+        else:
             output = json.dumps(
                 {
                     "approved": True,
@@ -263,3 +268,59 @@ def test_incomplete_cloud_config(monkeypatch):
     monkeypatch.setenv("APP_MODE", "cloud")
     with pytest.raises(RuntimeError):
         access.check_config()
+
+
+@pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL"), reason="requires isolated PostgreSQL"
+)
+def test_forced_rls_and_worker_recovery(monkeypatch):
+    import psycopg
+
+    monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
+    db.initialize_database()
+    owner = str(uuid4())
+    token = db.tenant.set(owner)
+    try:
+        key = jobs.reserve("analyze", main.RepositoryRequest(repo_path=URL), False)
+        db.store_review("digest", ["private"])
+        db.save_documentation(
+            "a/b",
+            "f.js",
+            "f",
+            1,
+            "text",
+            {},
+            {},
+            0,
+            "approved",
+            "high",
+            "javascript",
+            "test",
+            {"ok": True},
+        )
+        with db.transaction() as q:
+            assert (
+                q("SELECT language FROM documentation").fetchone()["language"]
+                == "javascript"
+            )
+        db.tenant.set(str(uuid4()))
+        with db.transaction() as q:
+            for table in ["jobs", "documentation", "reviews"]:
+                assert q("SELECT * FROM " + table).fetchall() == []
+            assert q("UPDATE jobs SET state='complete'").rowcount == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with db.transaction() as q:
+                q("INSERT INTO reviews VALUES(?,?,?)", (owner, "bad", "[]"))
+        jobs.recover_interrupted()
+        db.tenant.set(owner)
+        assert jobs.history(key)["state"] == "failed"
+    finally:
+        db.tenant.reset(token)
+
+
+def test_health_without_login(monkeypatch):
+    with TestClient(main.app) as client:
+        monkeypatch.setenv("SUPABASE_URL", "https://example.invalid")
+        assert client.get("/health/live").json() == {"status": "ok"}
+        assert client.get("/health/ready").json() == {"status": "ready"}
+        assert client.get("/api/workspace").status_code == 401

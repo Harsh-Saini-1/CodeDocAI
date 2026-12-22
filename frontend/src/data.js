@@ -40,3 +40,7 @@ export const targetLink = (repo, fn, regen = false) =>
     name: fn.name || fn.function,
     ...(regen ? { fresh: '1' } : {}),
   });
+
+export const languageName = (id) =>
+  ({ python: 'Python', java: 'Java', javascript: 'JavaScript', typescript: 'TypeScript' })[id] ||
+  'Python';

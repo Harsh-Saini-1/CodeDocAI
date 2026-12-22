@@ -15,7 +15,7 @@ def is_git_repository(repo_path):
             ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"],
             capture_output=True,
             text=True,
-            timeout=10
+            timeout=10,
         )
 
         return result.returncode == 0 and result.stdout.strip() == "true"

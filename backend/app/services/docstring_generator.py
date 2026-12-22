@@ -3,7 +3,7 @@ import ast
 import json
 import re
 import textwrap
-from app.services.llm_client import generate_text, configured_model
+from app.services.llm_client import generate_text, DOCUMENT, documentation_value
 from pathlib import Path
 from app.services.verifier_agent import verify_documentation
 from app.services.revision_agent import revise_documentation
@@ -154,7 +154,7 @@ def generate_docstring(source_code, function_name, parameters, model):
     prompt = f"""
 You are a strict Python documentation engineer.
 
-Generate ONLY a valid Python triple-quoted Google-style docstring.
+Return JSON with documentation containing a plain Google-style docstring without surrounding quotes.
 
 Function name: {function_name}
 
@@ -175,13 +175,13 @@ STRICT RULES:
 7. Include Returns only if the function returns a value.
 8. Do not include the function implementation.
 9. Do not include Markdown code fences.
-10. Return only the triple-quoted docstring.
+10. Use four spaces before each Args entry. Exclude self and cls. Return only JSON.
 
 If behavior is unclear, use conservative wording.
 """
 
-    generated = generate_text(prompt, model, temperature=0.0)
-    return extract_docstring(generated)
+    generated = generate_text(prompt, model, schema=DOCUMENT)
+    return documentation_value(generated)
 
 
 def generate_repository_docs(

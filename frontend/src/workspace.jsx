@@ -3,7 +3,7 @@ import { mean, pct } from './data';
 export const Workspace = createContext(null);
 export const useSpace = () => useContext(Workspace);
 export const sections = [
-  ['all', 'All Python files'],
+  ['all', 'All supported files'],
   ['application', 'Application only'],
   ['tests', 'Tests only'],
 ];

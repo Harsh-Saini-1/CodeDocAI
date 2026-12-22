@@ -24,13 +24,11 @@ from app.services.orchestrator import orchestrate_repository_docs
 async def lifespan(app):
     access.check_config()
     initialize_database()
-    with transaction() as q:
-        q(
-            """UPDATE jobs SET state='failed',result='{"detail":"Interrupted by restart"}' WHERE state='running'"""
-        )
+    jobs.recover_interrupted()
     stop = threading.Event()
     thread = threading.Thread(target=jobs.worker, args=(stop, run), daemon=True)
     thread.start()
+    app.state.worker = thread
     try:
         yield
     finally:
@@ -43,7 +41,7 @@ app = FastAPI(
     dependencies=[Depends(access.authorize)],
     title="CodeDocAI",
     description="AI-powered software documentation platform",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 # Allow the React frontend (Vite dev server) to communicate with the API.
@@ -79,6 +77,23 @@ class DocumentationRequest(BaseModel):
 class RepositoryRequest(BaseModel):
     repo_path: str = Field(max_length=256)
     file_type: str = Field(default="all", max_length=16)
+
+
+@app.get("/health/live")
+def live():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def ready():
+    try:
+        if not app.state.worker.is_alive():
+            raise RuntimeError("Worker stopped")
+        with transaction() as q:
+            q("SELECT id FROM jobs LIMIT 0")
+    except Exception:
+        raise HTTPException(503, "Worker or database unavailable.") from None
+    return {"status": "ready"}
 
 
 @app.get("/")
@@ -137,7 +152,7 @@ def run(key, kind, payload):
     try:
         jobs.phase(key, "Downloading public snapshot")
         with public_repository(payload["repo_path"]) as (root, label):
-            jobs.phase(key, "Analyzing Python syntax")
+            jobs.phase(key, "Analyzing source syntax")
             if kind == "analyze":
                 result = analyze_repository(root, file_type=payload["file_type"])
                 result["repository"] = label
@@ -178,7 +193,10 @@ def run(key, kind, payload):
         elif isinstance(exc, ValueError):
             message = str(exc)
             status = 400
-        jobs.finish(key, {"detail": message, "status": status}, "failed")
+        failure = {"detail": message, "status": status}
+        if kind == "generate" and "usage" in locals():
+            failure["usage"] = usage
+        jobs.finish(key, failure, "failed")
         raise HTTPException(status, message) from None
 
 
@@ -222,6 +240,7 @@ def documentation_history(repository: str | None = None, status: str | None = No
     records = get_documentation_history(repository, status)
 
     for record in records:
+        record["evaluation"] = json.loads(record.get("evaluation") or "{}")
         record["validation_result"] = json.loads(record["validation_result"] or "{}")
 
         record["verification_result"] = json.loads(

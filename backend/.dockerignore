@@ -1,7 +1,8 @@
 *
 !requirements.txt
 !app/
-!app/**/*.py
+!app/**
 **/.env*
 **/*.db*
 **/__pycache__/
+**/*.pyc

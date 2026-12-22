@@ -1,4 +1,4 @@
-import { targetLink } from '../data';
+import { targetLink, languageName } from '../data';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -109,7 +109,7 @@ export function Run({ generate = false, children }) {
         title={title}
         desc={
           generate
-            ? 'Generate and verify Google-style docstrings for public Python functions.'
+            ? 'Review language-specific documentation for public functions and methods.'
             : 'Inspect documentation coverage without executing repository code.'
         }
       />
@@ -165,7 +165,7 @@ export function Run({ generate = false, children }) {
                     </label>
                     <label className="row">
                       <input name="existing" type="checkbox" defaultChecked />
-                      Include outdated Google-style docstrings
+                      Include stale documentation
                     </label>
                   </>
                 )}
@@ -195,8 +195,8 @@ export function Run({ generate = false, children }) {
               <Github />
               {url.replace(/^https:\/\/github.com\//i, '') || 'No repository selected'}
             </b>
-            <p>Default branch · Python only</p>
-            <p>Up to 500 files, 256 KB per file and 12 MB of Python source.</p>
+            <p>Default branch · Python, JavaScript, TypeScript and Java</p>
+            <p>Up to 500 files, 256 KB per file and 12 MB of source.</p>
             <hr />
             <p>
               {generate
@@ -253,6 +253,7 @@ function Results({ result: r }) {
   const [query, search] = useState(''),
     [file, set] = useState(''),
     [kind, filter] = useState('');
+  const [language, changeLanguage] = useState('');
   const s = r.summary;
   const rows = [
     ...r.functions.map((f) => ({ ...f, kind: 'Function' })),
@@ -260,6 +261,7 @@ function Results({ result: r }) {
   ].filter(
     (f) =>
       (!file || f.file === file) &&
+      (!language || f.language === language) &&
       (!kind || kind === f.kind) &&
       (f.name + ' ' + f.file).toLowerCase().includes(query.toLowerCase()),
   );
@@ -273,9 +275,33 @@ function Results({ result: r }) {
           [BookOpen, 'Coverage', coverage(s)],
         ]}
       />
+      <div className="row flex-wrap" role="group" aria-label="Filter symbols by language">
+        <button aria-pressed={!language} onClick={() => changeLanguage('')}>
+          All languages
+        </button>
+        {Object.entries(s.languages || {}).map(([key, n]) => (
+          <button
+            key={key}
+            aria-pressed={language === key}
+            onClick={() => {
+              changeLanguage(key);
+              set('');
+            }}
+          >
+            {languageName(key)} · {n} {n === 1 ? 'file' : 'files'}
+          </button>
+        ))}
+      </div>
       <div className="split">
         <Card title="File tree">
-          <Tree files={r.files} current={file} choose={set} />
+          <Tree
+            files={r.files}
+            current={file}
+            choose={(value) => {
+              set(value);
+              changeLanguage('');
+            }}
+          />
         </Card>
         <Card
           title="Symbols"
@@ -309,7 +335,10 @@ function Results({ result: r }) {
                   {f.file} · {f.line}
                 </small>
               </>,
-              f.kind,
+              <>
+                {f.kind}
+                <small>{languageName(f.language)}</small>
+              </>,
               <>
                 <Badge tone={f.issue === 'stale' ? 'bad' : f.has_docstring ? 'good' : 'warn'}>
                   {f.issue === 'stale' ? 'Outdated' : f.has_docstring ? 'Present' : 'Missing'}
@@ -318,7 +347,7 @@ function Results({ result: r }) {
                   <small key={w}>{w}</small>
                 ))}
               </>,
-              f.issue && (
+              f.issue && f.supported !== false && (
                 <Link to={targetLink(r.repository, f)}>
                   Generate <ArrowRight />
                 </Link>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Head, Card, Table, Drawer, Badge, Select, ErrorBox, Loading } from '../ui';
 import { useFetch, jobLink, date } from '../data';
 import { useSpace } from '../workspace';
-import { targetLink } from '../data';
+import { targetLink, languageName } from '../data';
 function Detail({ item, close }) {
   const { job, name, file, line, issue, review: r } = item;
   const { data, error } = useFetch(r ? '/api/jobs/' + r.job.id : null);
@@ -11,7 +11,7 @@ function Detail({ item, close }) {
   return (
     <Drawer title={name + '()'} close={close}>
       <p>
-        {job.repo} · {file} · line {line}
+        {job.repo} · {languageName(item.language)} · {file} · line {line}
       </p>
       <Badge tone={issue === 'stale' ? 'bad' : 'warn'}>
         {issue === 'stale' ? 'High · Outdated' : 'Medium · Missing'}
@@ -45,6 +45,8 @@ function Detail({ item, close }) {
             <Loading />
           )}
         </>
+      ) : item.supported === false ? (
+        <p>Manual review required for destructured parameters.</p>
       ) : (
         <Link className="btn primary" to={targetLink(job.repo, item)}>
           Generate suggestion

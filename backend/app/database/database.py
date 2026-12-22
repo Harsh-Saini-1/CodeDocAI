@@ -30,13 +30,22 @@ def get_connection():
 
 
 @contextmanager
-def transaction(lock=False, initialize=False):
+def transaction(lock=False, initialize=False, queue=False):
     db = get_connection()
     try:
         if postgres():
-            if initialize:
+            if (
+                initialize
+                and not db.execute(
+                    "SELECT 1 FROM pg_namespace WHERE nspname='codedocai'"
+                ).fetchone()
+            ):
                 db.execute("CREATE SCHEMA IF NOT EXISTS codedocai")
             db.execute("SET LOCAL search_path TO codedocai")
+            db.execute(
+                "SELECT set_config('codedocai.owner', %s, true), set_config('codedocai.queue', %s, true)",
+                (tenant.get() if not queue else "", "on" if queue else "off"),
+            )
             if lock:
                 db.execute("SELECT pg_advisory_xact_lock(815207)")
         elif lock:
@@ -49,6 +58,27 @@ def transaction(lock=False, initialize=False):
         db.commit()
     finally:
         db.close()
+
+
+def enforce_ownership(q):
+    role = q(
+        "SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user"
+    ).fetchone()
+    if role["rolsuper"] or role["rolbypassrls"]:
+        raise RuntimeError(
+            "Use a dedicated non-superuser PostgreSQL role without BYPASSRLS."
+        )
+    for table in ("documentation", "reviews", "jobs"):
+        q(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+        q(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+        q(f"DROP POLICY IF EXISTS own_rows ON {table}")
+        q(f"""CREATE POLICY own_rows ON {table}
+            USING (owner_id = nullif(current_setting('codedocai.owner',true),''))
+            WITH CHECK (owner_id = nullif(current_setting('codedocai.owner',true),''))""")
+    # Only backend workers request this context. Updates still require the owning tenant.
+    q("DROP POLICY IF EXISTS discover_jobs ON jobs")
+    q("""CREATE POLICY discover_jobs ON jobs FOR SELECT USING (
+        current_setting('codedocai.queue',true)='on' AND state IN ('queued','running'))""")
 
 
 def initialize_database():
@@ -76,6 +106,15 @@ def initialize_database():
             kind TEXT NOT NULL, units INTEGER NOT NULL, payload TEXT NOT NULL,
             state TEXT NOT NULL, result TEXT, phase TEXT)""")
         q("CREATE INDEX IF NOT EXISTS job_owner ON jobs(owner_id,created)")
+        for name, definition in (
+            ("language", "TEXT NOT NULL DEFAULT 'python'"),
+            ("model", "TEXT"),
+            ("evaluation", "TEXT"),
+        ):
+            if name not in cols:
+                q(f"ALTER TABLE documentation ADD COLUMN {name} {definition}")
+        if postgres():
+            enforce_ownership(q)
 
 
 def cached_review(digest):
@@ -106,6 +145,9 @@ def save_documentation(
     revision_attempts,
     final_status,
     quality_status,
+    language="python",
+    model=None,
+    evaluation=None,
 ):
     """Save generated documentation and its review results."""
 
@@ -113,8 +155,8 @@ def save_documentation(
         return q(
             """INSERT INTO documentation (
             owner_id,repository,file_path,function_name,line_number,docstring,
-            validation_result,verification_result,revision_attempts,final_status,quality_status)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id""",
+            validation_result,verification_result,revision_attempts,final_status,quality_status,language,model,evaluation)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id""",
             (
                 tenant.get(),
                 repository,
@@ -127,6 +169,9 @@ def save_documentation(
                 revision_attempts,
                 final_status,
                 quality_status,
+                language,
+                model,
+                json.dumps(evaluation or {}),
             ),
         ).fetchone()["id"]
 

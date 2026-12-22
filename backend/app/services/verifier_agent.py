@@ -1,24 +1,17 @@
-
 import json
-from app.services.llm_client import generate_text
-
-
+from app.services.llm_client import generate_text, VERDICT
 
 
 def verify_documentation(
-    source_code,
-    function_name,
-    docstring,
-    model=None
+    source_code, function_name, docstring, model=None, language="python"
 ):
     """
     Independently verify generated documentation
-    against the original Python function.
+    against the original function.
     """
 
-    
     prompt = f"""
-You are a precise Python documentation verification agent.
+You are a precise {language} documentation verification agent.
 
 Your task is to compare generated documentation against
 the actual source code.
@@ -89,9 +82,8 @@ Return ONLY valid JSON:
 }}
 """
 
-
     try:
-        verification = json.loads(generate_text(prompt, model, json_output=True))
+        verification = json.loads(generate_text(prompt, model, schema=VERDICT))
         if not isinstance(verification, dict):
             raise ValueError("Verifier returned an invalid JSON object.")
         approved = verification.get("approved")
@@ -109,20 +101,20 @@ Return ONLY valid JSON:
         ):
             raise ValueError("Invalid quality score")
 
-        if not isinstance(issues, list) or not all(isinstance(issue, str) for issue in issues):
+        if not isinstance(issues, list) or not all(
+            isinstance(issue, str) for issue in issues
+        ):
             raise ValueError("Invalid issues format")
 
-        if not isinstance(reason, str):
+        if not isinstance(reason, str) or not reason.strip():
             raise ValueError("Invalid verification reason")
 
         return {
             "approved": approved and not issues,
             "quality_score": score,
             "issues": issues,
-            "reason": reason
+            "reason": reason,
         }
 
     except (KeyError, json.JSONDecodeError, TypeError) as error:
-        raise ValueError(
-            "Verifier Agent returned an invalid JSON response."
-        ) from error
+        raise ValueError("Verifier Agent returned an invalid JSON response.") from error

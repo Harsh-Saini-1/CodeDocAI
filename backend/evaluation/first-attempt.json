@@ -1,0 +1,233 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "aggregate": {
+    "detection": {
+      "numerator": 12,
+      "denominator": 12,
+      "percent": 100.0
+    },
+    "exact_parameter_sets": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "static_pass": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "human_semantic_correctness": null,
+    "revision_success": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "mean_fresh_ms": null,
+    "reported_tokens": 0,
+    "replay_hits": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    }
+  },
+  "languages": {
+    "java": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "static_pass": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "human_semantic_correctness": null,
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": null,
+      "reported_tokens": 0,
+      "replay_hits": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      }
+    },
+    "javascript": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "static_pass": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "human_semantic_correctness": null,
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": null,
+      "reported_tokens": 0,
+      "replay_hits": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      }
+    },
+    "python": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "static_pass": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "human_semantic_correctness": null,
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": null,
+      "reported_tokens": 0,
+      "replay_hits": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      }
+    },
+    "typescript": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "static_pass": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "human_semantic_correctness": null,
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": null,
+      "reported_tokens": 0,
+      "replay_hits": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "py-missing",
+      "language": "python",
+      "correct": true,
+      "detected": "missing",
+      "calls": 0,
+      "tokens": 0,
+      "latency_ms": 0,
+      "error": "Gemini timed out after 60 seconds. Try one function later. No automatic retry was made."
+    },
+    {
+      "id": "js-missing",
+      "language": "javascript",
+      "correct": true,
+      "detected": "missing"
+    },
+    {
+      "id": "ts-missing",
+      "language": "typescript",
+      "correct": true,
+      "detected": "missing"
+    },
+    {
+      "id": "java-missing",
+      "language": "java",
+      "correct": true,
+      "detected": "missing"
+    },
+    {
+      "id": "py-stale",
+      "language": "python",
+      "correct": true,
+      "detected": "stale"
+    },
+    {
+      "id": "js-stale",
+      "language": "javascript",
+      "correct": true,
+      "detected": "stale"
+    },
+    {
+      "id": "ts-stale",
+      "language": "typescript",
+      "correct": true,
+      "detected": "stale"
+    },
+    {
+      "id": "java-stale",
+      "language": "java",
+      "correct": true,
+      "detected": "stale"
+    },
+    {
+      "id": "py-valid",
+      "language": "python",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "js-valid",
+      "language": "javascript",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "ts-valid",
+      "language": "typescript",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "java-valid",
+      "language": "java",
+      "correct": true,
+      "detected": null
+    }
+  ]
+}

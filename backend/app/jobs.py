@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import HTTPException
 
-from app.database.database import tenant, transaction
+from app.database.database import tenant, transaction, postgres
 
 
 def reserve(kind, request, queued):
@@ -88,23 +88,49 @@ def history(key=None):
         ]
 
 
+def select_owner(q, owner):
+    if postgres():
+        q("SELECT set_config('codedocai.owner', ?, true)", (owner,))
+
+
+def recover_interrupted():
+    with transaction(lock=True, queue=True) as q:
+        rows = q("SELECT id,owner_id FROM jobs WHERE state='running'").fetchall()
+        for row in rows:
+            select_owner(q, row["owner_id"])
+            q(
+                "UPDATE jobs SET state='failed',result=? WHERE id=? AND owner_id=? AND state='running'",
+                (
+                    json.dumps({"detail": "Interrupted by restart"}),
+                    row["id"],
+                    row["owner_id"],
+                ),
+            )
+
+
 def worker(stop, run):
     while not stop.is_set():
         try:
-            with transaction(lock=True) as q:
+            with transaction(lock=True, queue=True) as q:
                 row = q(
                     "SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1"
                 ).fetchone()
                 if row:
-                    q("UPDATE jobs SET state='running' WHERE id=?", (row["id"],))
+                    select_owner(q, row["owner_id"])
+                    q(
+                        "UPDATE jobs SET state='running' WHERE id=? AND owner_id=?",
+                        (row["id"], row["owner_id"]),
+                    )
             if not row:
                 stop.wait(1)
                 continue
-            tenant.set(row["owner_id"])
+            token = tenant.set(row["owner_id"])
             try:
                 run(row["id"], row["kind"], json.loads(row["payload"]))
             except HTTPException:
                 pass
+            finally:
+                tenant.reset(token)
         except Exception:
             logging.getLogger(__name__).exception("Queue worker failed")
             stop.wait(3)
@@ -145,7 +171,15 @@ def workspace():
                         issues.append(
                             {
                                 k: fn.get(k)
-                                for k in ("file", "name", "line", "issue", "warnings")
+                                for k in (
+                                    "file",
+                                    "name",
+                                    "line",
+                                    "issue",
+                                    "warnings",
+                                    "language",
+                                    "supported",
+                                )
                             }
                         )
                         budget -= 1
@@ -153,6 +187,7 @@ def workspace():
             item["reviews"] = [
                 dict(
                     file=s["file"],
+                    language=s.get("language", "python"),
                     name=s["function"],
                     line=s["line"],
                     issue=s["issue_type"],

@@ -1,12 +1,21 @@
-import ast
+import time
+from app.services.llm_client import metrics
 import hashlib
 import json
 from pathlib import Path
 
-from app.analyzer.parser import function_segment
+from app.analyzer.languages import (
+    source_files,
+    test_file,
+    parse,
+    language_of,
+    inspect_symbol,
+    validate_comment,
+    STYLES,
+)
+from app.services.comment_agent import write_comment
 from app.database.database import cached_review, save_documentation, store_review
 from app.services.docstring_generator import (
-    IGNORED_DIRS,
     generate_docstring,
     validate_docstring,
 )
@@ -14,18 +23,6 @@ from app.services.llm_client import configured_model
 from app.services.patch import make_patch
 from app.services.revision_agent import revise_documentation
 from app.services.verifier_agent import verify_documentation
-
-TEST_DIR_NAMES = {"test", "tests"}
-
-
-def is_test_file(file, relative_path):
-    """Determine whether a Python file belongs to the test codebase."""
-
-    return (
-        any(part.lower() in TEST_DIR_NAMES for part in relative_path.parts[:-1])
-        or file.name.startswith("test_")
-        or file.stem.endswith("_test")
-    )
 
 
 def orchestrate_repository_docs(
@@ -52,15 +49,11 @@ def orchestrate_repository_docs(
     attempted = 0
     repository_name = repository_label or root.name
 
-    for file in sorted(root.rglob("*.py")):
+    for file in source_files(root):
         relative_path = file.relative_to(root)
-
-        if any(part in IGNORED_DIRS for part in relative_path.parts):
-            continue
-
-        # Classify the file before reading or parsing it.
-        is_test = is_test_file(file, relative_path)
-
+        language = language_of(file)
+        python = language == "python"
+        is_test = test_file(relative_path)
         detected_type = "tests" if is_test else "application"
 
         # Apply the requested file filter.
@@ -69,55 +62,33 @@ def orchestrate_repository_docs(
 
         try:
             source = file.read_text(encoding="utf-8")
-            tree = ast.parse(source, filename=str(file))
-            source_lines = source.encode().split(b"\n")
-
-            for node in ast.walk(tree):
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-
+            functions, _ = parse(file, source)
+            for node in functions:
                 if target and (relative_path.as_posix(), node.lineno, node.name) != (
                     target[0].replace("\\", "/"),
                     target[1],
                     target[2],
                 ):
                     continue
-                existing = ast.get_docstring(node)
+                existing = node.existing
                 if existing and not include_existing:
                     continue
-
                 if attempted >= max_items:
                     break
-
-                function_source = function_segment(source_lines, node)
-
-                if not function_source:
+                if not node.supported:
+                    errors.append(
+                        {
+                            "file": str(relative_path),
+                            "function": node.name,
+                            "error": "Destructured parameters need manual review.",
+                        }
+                    )
                     continue
-
-                parameters = [
-                    arg.arg
-                    for arg in node.args.posonlyargs
-                    + node.args.args
-                    + node.args.kwonlyargs
-                ]
-
-                if node.args.vararg:
-                    parameters.append("*" + node.args.vararg.arg)
-
-                if node.args.kwarg:
-                    parameters.append("**" + node.args.kwarg.arg)
-
-                # Existing Google-style docstrings are candidates only when
-                # static validation finds a signature/exception inconsistency.
-                if existing:
-                    if not any(
-                        line.strip() == "Args:" for line in existing.splitlines()
-                    ):
-                        continue
-                    if validate_docstring(existing, parameters, function_source)[
-                        "is_valid"
-                    ]:
-                        continue
+                function_source = node.code
+                parameters = node.parameters
+                issue, _ = inspect_symbol(node, language, validate_docstring)
+                if not issue:
+                    continue
                 if len(function_source) > 60_000:
                     errors.append(
                         {
@@ -133,9 +104,17 @@ def orchestrate_repository_docs(
                 try:
                     digest = hashlib.sha256(
                         json.dumps(
-                            ["review-v1", model or configured_model(), function_source]
+                            [
+                                "review-v4",
+                                language,
+                                model or configured_model(),
+                                function_source,
+                                existing,
+                            ]
                         ).encode()
                     ).hexdigest()
+                    start = time.perf_counter()
+                    before = dict(metrics.get() or {})
                     cached = None if regenerate else cached_review(digest)
                     if cached:
                         (
@@ -148,8 +127,12 @@ def orchestrate_repository_docs(
                         ) = cached
                     else:
                         # Agent 1: Generate documentation.
-                        docstring = generate_docstring(
-                            function_source, node.name, parameters, model
+                        docstring = (
+                            generate_docstring(
+                                function_source, node.name, parameters, model
+                            )
+                            if python
+                            else write_comment(language, node, model)
                         )
 
                         revision_attempts = 0
@@ -157,8 +140,12 @@ def orchestrate_repository_docs(
                         # Agent coordination and revision loop.
                         for attempt in range(3):
                             # Agent 2: Static validation.
-                            validation = validate_docstring(
-                                docstring, parameters, function_source
+                            validation = (
+                                validate_docstring(
+                                    docstring, parameters, function_source
+                                )
+                                if python
+                                else validate_comment(docstring, parameters, language)
                             )
 
                             # Agent 3: Independent verification.
@@ -167,6 +154,7 @@ def orchestrate_repository_docs(
                                 function_name=node.name,
                                 docstring=docstring,
                                 model=model,
+                                language=language,
                             )
 
                             if validation["is_valid"] and verification["approved"]:
@@ -177,13 +165,22 @@ def orchestrate_repository_docs(
                                 break
 
                             # Agent 4: Revise documentation.
-                            docstring = revise_documentation(
-                                source_code=function_source,
-                                function_name=node.name,
-                                current_docstring=docstring,
-                                validation=validation,
-                                verification=verification,
-                                model=model,
+                            docstring = (
+                                revise_documentation(
+                                    source_code=function_source,
+                                    function_name=node.name,
+                                    current_docstring=docstring,
+                                    validation=validation,
+                                    verification=verification,
+                                    model=model,
+                                )
+                                if python
+                                else write_comment(
+                                    language,
+                                    node,
+                                    model,
+                                    (docstring, validation, verification),
+                                )
                             )
 
                             revision_attempts += 1
@@ -214,17 +211,31 @@ def orchestrate_repository_docs(
                                     quality_status,
                                 ],
                             )
+                    cost = {
+                        key: (metrics.get() or {}).get(key, 0) - before.get(key, 0)
+                        for key in ("calls", "tokens", "latency_ms")
+                    }
+                    cost["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
                     suggestion = {
+                        "usage": cost,
+                        "model": model or configured_model(),
                         "file": str(relative_path),
                         "function": node.name,
                         "line": node.lineno,
                         "file_type": detected_type,
+                        "language": language,
+                        "style": STYLES[language],
                         "cached": bool(cached),
                         "docstring": docstring,
                         "original_docstring": existing,
                         "source": function_source,
                         "severity": "high" if existing else "medium",
-                        "patch": make_patch(relative_path, source, node, docstring)
+                        "patch": make_patch(
+                            relative_path,
+                            source,
+                            node.syntax if python else node,
+                            docstring,
+                        )
                         if final_status == "approved"
                         else None,
                         "issue_type": "stale" if existing else "missing",
@@ -247,6 +258,15 @@ def orchestrate_repository_docs(
                         revision_attempts=revision_attempts,
                         final_status=final_status,
                         quality_status=quality_status,
+                        language=language,
+                        model=model or configured_model(),
+                        evaluation={
+                            "usage": cost,
+                            "cached": bool(cached),
+                            "style": STYLES[language],
+                            "issue": issue,
+                            "version": "review-v4",
+                        },
                     )
 
                     suggestion["database_id"] = database_id

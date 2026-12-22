@@ -1,0 +1,345 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "aggregate": {
+    "detection": {
+      "numerator": 12,
+      "denominator": 12,
+      "percent": 100.0
+    },
+    "exact_parameter_sets": {
+      "numerator": 8,
+      "denominator": 8,
+      "percent": 100.0
+    },
+    "static_pass": {
+      "numerator": 8,
+      "denominator": 8,
+      "percent": 100.0
+    },
+    "human_semantic_correctness": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "revision_success": {
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "mean_fresh_ms": 5887,
+    "reported_tokens": 5986,
+    "replay_hits": {
+      "numerator": 8,
+      "denominator": 8,
+      "percent": 100.0
+    }
+  },
+  "languages": {
+    "java": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "static_pass": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "human_semantic_correctness": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": 5852,
+      "reported_tokens": 1378,
+      "replay_hits": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      }
+    },
+    "javascript": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "static_pass": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "human_semantic_correctness": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": 4922,
+      "reported_tokens": 1446,
+      "replay_hits": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      }
+    },
+    "python": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "static_pass": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "human_semantic_correctness": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": 7328,
+      "reported_tokens": 1677,
+      "replay_hits": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      }
+    },
+    "typescript": {
+      "detection": {
+        "numerator": 3,
+        "denominator": 3,
+        "percent": 100.0
+      },
+      "exact_parameter_sets": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "static_pass": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "human_semantic_correctness": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "revision_success": {
+        "numerator": 0,
+        "denominator": 0,
+        "percent": null
+      },
+      "mean_fresh_ms": 5446,
+      "reported_tokens": 1485,
+      "replay_hits": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "py-missing",
+      "language": "python",
+      "correct": true,
+      "detected": "missing",
+      "calls": 2,
+      "tokens": 850,
+      "latency_ms": 9625,
+      "documentation": "Constrain a value to be within a specified range.\n\nArgs:\n    n: The value to be clamped.\n    low: The lower bound of the range.\n    high: The upper bound of the range.\n\nReturns:\n    The value n if it is between low and high, otherwise the nearest bound.",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 9640,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "js-missing",
+      "language": "javascript",
+      "correct": true,
+      "detected": "missing",
+      "calls": 2,
+      "tokens": 766,
+      "latency_ms": 4906,
+      "documentation": "/**\n * Returns the first element of an array or a fallback value if empty.\n * @param {Array} items The array to retrieve the first element from.\n * @param {*} fallback The value to return if the array is empty.\n * @returns {*} The first element or the fallback value.\n */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 4922,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "ts-missing",
+      "language": "typescript",
+      "correct": true,
+      "detected": "missing",
+      "calls": 2,
+      "tokens": 774,
+      "latency_ms": 4532,
+      "documentation": "/**\n * Generates a formatted label string using an identifier and an optional prefix.\n * \n * @param id - The numeric identifier to append to the label.\n * @param prefix - The string to prepend to the identifier; defaults to \"item\" if not provided.\n * @returns The constructed label string.\n */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 4547,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "java-missing",
+      "language": "java",
+      "correct": true,
+      "detected": "missing",
+      "calls": 2,
+      "tokens": 695,
+      "latency_ms": 4609,
+      "documentation": "/** Calculates the sum of two integers. @param a the first integer to add. @param b the second integer to add. @return the sum of a and b. */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 4625,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "py-stale",
+      "language": "python",
+      "correct": true,
+      "detected": "stale",
+      "calls": 2,
+      "tokens": 827,
+      "latency_ms": 5000,
+      "documentation": "Invert.\n\nArgs:\n    x: Value.\n\nReturns:\n    The reciprocal of x.\n\nRaises:\n    ValueError: If x is 0.",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 5015,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "js-stale",
+      "language": "javascript",
+      "correct": true,
+      "detected": "stale",
+      "calls": 2,
+      "tokens": 680,
+      "latency_ms": 4890,
+      "documentation": "/** Multiplies the input value by two. @param x The value to be doubled. @returns The result of multiplying the input by two. */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 4922,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "ts-stale",
+      "language": "typescript",
+      "correct": true,
+      "detected": "stale",
+      "calls": 2,
+      "tokens": 711,
+      "latency_ms": 6328,
+      "documentation": "/** Returns the number of elements in the provided array.\n * @param values - The array of strings to count.\n * @returns The total number of elements in the array.\n */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 6344,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "java-stale",
+      "language": "java",
+      "correct": true,
+      "detected": "stale",
+      "calls": 2,
+      "tokens": 683,
+      "latency_ms": 7078,
+      "documentation": "/** Calculates the square of an integer. @param x The integer to be squared. @return The square of the input integer. */",
+      "parameter_match": true,
+      "valid": true,
+      "approved": true,
+      "revisions": 0,
+      "elapsed_ms": 7078,
+      "model_score": 100,
+      "human_verdict": null,
+      "hit": true
+    },
+    {
+      "id": "py-valid",
+      "language": "python",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "js-valid",
+      "language": "javascript",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "ts-valid",
+      "language": "typescript",
+      "correct": true,
+      "detected": null
+    },
+    {
+      "id": "java-valid",
+      "language": "java",
+      "correct": true,
+      "detected": null
+    }
+  ]
+}

@@ -184,7 +184,7 @@ export function Jobs({ jobs }) {
           <ArrowUpRight />
         </Link>,
       ])}
-      empty="No scans yet. Start with a public Python repository."
+      empty="No scans yet. Start with a public GitHub repository."
     />
   );
 }

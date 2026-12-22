@@ -202,6 +202,9 @@ function SavedReviews() {
           <p>
             {item.repository} · {item.file_path} · line {item.line_number}
           </p>
+          <small>
+            {item.language || 'python'} · {item.model || 'Model unavailable'}
+          </small>
           <pre>{item.docstring}</pre>
           <h3>Static validation</h3>
           <p>
