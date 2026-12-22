@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 510" role="img" aria-labelledby="title desc">
+<title id="title">CodeDocAI cloud architecture</title>
+<desc id="desc">React authenticates with Supabase and calls FastAPI. A single worker reads GitHub archives, parses functions and runs optional Gemini reviews. PostgreSQL stores account data.</desc>
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f6f8fa"/><stop offset="1" stop-color="#dbe3e9"/></linearGradient>
+<marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#526877"/></marker>
+</defs>
+<rect width="1080" height="510" rx="26" fill="url(#bg)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="40" y="53" font-size="26" font-weight="700" fill="#162331">Cloud architecture</text>
+<text x="1040" y="51" text-anchor="end" font-size="16" letter-spacing="2" fill="#385867">CODEDOCAI  /  SYSTEM MAP</text>
+<g fill="none" stroke="#526877" stroke-width="2.5" marker-end="url(#tip)">
+<path d="M330 151H394"/><path d="M185 209V297"/><path d="M540 209V297"/>
+<path d="M685 151H749"/><path d="M895 209V297"/>
+<path d="M394 186L330 315"/><path d="M750 360H687"/>
+</g>
+<g transform="translate(40 88)">
+<rect width="290" height="121" rx="16" fill="#fff" stroke="#c0ced6"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#116858">01   /   CLIENT</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="#192633">React workspace</text>
+<text x="19" y="96" font-size="17" fill="#435766">Scan, inspect and export</text></g>
+<g transform="translate(395 88)">
+<rect width="290" height="121" rx="16" fill="#192633" stroke="#192633"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#92ebd6">02   /   SERVER</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="white">FastAPI</text>
+<text x="19" y="96" font-size="17" fill="#d8e2ec">Verify sessions and queue jobs</text></g>
+<g transform="translate(750 88)">
+<rect width="290" height="121" rx="16" fill="#fff" stroke="#c0ced6"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#116858">03   /   WORKER</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="#192633">Repository analysis</text>
+<text x="19" y="96" font-size="17" fill="#435766">GitHub ZIP · AST · Tree-sitter</text></g>
+<g transform="translate(40 302)">
+<rect width="290" height="121" rx="16" fill="#fff" stroke="#c0ced6"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#116858">IDENTITY</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="#192633">Supabase Auth</text>
+<text x="19" y="96" font-size="17" fill="#435766">Email login and session tokens</text></g>
+<g transform="translate(395 302)">
+<rect width="290" height="121" rx="16" fill="#fff" stroke="#c0ced6"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#116858">STORAGE</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="#192633">PostgreSQL</text>
+<text x="19" y="96" font-size="17" fill="#435766">Jobs, reviews and docs · RLS</text></g>
+<g transform="translate(750 302)">
+<rect width="290" height="121" rx="16" fill="#fff" stroke="#c0ced6"/>
+<text x="19" y="29" font-size="14" letter-spacing="1.5" font-weight="700" fill="#116858">OPTIONAL   /   GEMINI</text>
+<text x="19" y="66" font-size="23" font-weight="700" fill="#192633">AI review</text>
+<text x="19" y="96" font-size="17" fill="#435766">Generate, verify and revise</text></g><circle cx="48" cy="467" r="6" fill="#147964"/>
+<text x="66" y="474" font-size="18" fill="#304857">Static scans use no model calls. Only approved functions enter AI review.</text></g></svg>
