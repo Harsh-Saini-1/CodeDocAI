@@ -1,0 +1,18 @@
+# Handoff prompt for local Codex
+
+You are my coding partner. Work on the open local CodeDocAI folder, not a brand-new project. The goal is a portfolio-ready cloud SaaS MVP in three days, for an AI Engineer interview. Read the existing files before changing anything and maintain a backup or Git checkpoint. If this is the Cloud checkpoint, preserve working changes. If this is the original RAR extraction, implement the migration from the following requirements.
+
+## Existing implementation
+React + Vite frontend, Python FastAPI, AST parser, Google-style docstring generator, deterministic static validator, LLM verifier, revision agent (max two corrections), SQLite history and analytics, regression tests. Original provider is Ollama qwen2.5-coder:3b. Key files: backend/app/main.py, app/analyzer/parser.py, app/services/docstring_generator.py, verifier_agent.py, revision_agent.py, orchestrator.py, app/database/database.py, frontend/src/pages, frontend/src/services.
+
+## Current checkpoint status
+Shared Gemini client, public GitHub URL ingestion with bounded ZIP extraction and no code execution, consent before external source submission, cloud-adapted frontend, basic stale Google-style docstring detection. 25 backend tests passed; frontend production build succeeded. Live Gemini and live GitHub were not verified; mock tests do not establish provider availability. Keep the API key in backend/.env and ask me to create it locally, never in chat or committed files. Default model gemini-3.8-flash, configurable based on my free-tier project. No automatic billing or paid fallback.
+
+## Build plan (do in order)
+1. Review repository, confirm existing tests, run backend/frontend, and fix any integration problems. Smoke-test Gemini with a small synthetic function after I configure the key, and a small public repository. No arbitrary filesystem paths, executing uploaded code, or private repositories on free-tier Google API. Keep bounded attempts and size limits.
+2. Improve AI pipeline: safe function-level AST extraction, missing and outdated docstrings, schema-checked verifier output, static validation, at most two revisions, clear issue severity, before/after comparison, user-approved and exportable patch (no automatic commits), function content hash caching scoped per tenant and model/prompt version, token/latency tracking, quota-aware errors. Evaluate on a small labeled sample; distinguish model-rated score from empirical accuracy. Do not send whole repository unnecessarily.
+3. SaaS essentials: authentication (Supabase Auth), PostgreSQL persistence with tenant isolation, server-side authorization, job queue/progress for longer scans, rate limits and usage caps. Keep private code out of free-tier LLM. Preserve React/Vite frontend rather than rewriting without benefit. Add clean professional landing page and dashboard, scan history, quality/coverage metrics, issue cards and compare view.
+4. Deployment: Docker or suitable lightweight hosting, configurable CORS/API URLs, environment variables, startup migrations, README architecture and test instructions. Verify build and run tests. Do not publish publicly or use paid services without my approval. Keep security/ownership checks ahead of public hosting.
+
+## Working style
+Do the work in practical small increments, run tests after each feature and show me the next action instead of dumping untested code. Ask before destructive changes, payments, or public deployment. Explain any bugs/tradeoffs in terms I can discuss in interviews. The final MVP can be limited to Python and public GitHub repos; avoid adding RAG or extra tools just to inflate the stack.
