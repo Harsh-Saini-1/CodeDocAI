@@ -1,3 +1,4 @@
+import Scans from '../components/Scans';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -43,8 +44,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-6 max-w-7xl">
       <div>
-        <h2 className="text-xl font-bold text-slate-100">Dashboard Overview</h2>
-        <p className="text-sm text-slate-400 mt-1">Monitor your AI-powered documentation generation.</p>
+        <h2 className="text-xl font-bold text-slate-100">Documentation overview</h2>
+        <p className="text-sm text-slate-400 mt-1">Track reviews across repositories and reopen recent scans.</p>
       </div>
 
       {error && <ErrorMessage message={error} onRetry={loadData} />}
@@ -52,7 +53,7 @@ export default function Dashboard() {
       {/* Metric cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricCard
-          title="Total Functions"
+          title="Saved reviews"
           value={summary?.total_functions ?? '—'}
           icon={FileText}
           color="blue"
@@ -70,14 +71,15 @@ export default function Dashboard() {
           color="amber"
         />
         <MetricCard
-          title="Avg Quality Score"
+          title="Avg model score"
           value={summary ? formatScore(summary.average_quality_score) : '—'}
-          subtitle="Out of 100"
+          subtitle="Gemini estimate / 100"
           icon={TrendingUp}
           color="violet"
         />
       </div>
 
+      <Scans />
       {/* Quick actions */}
       <div>
         <h3 className="text-sm font-semibold text-slate-300 mb-3">Quick Actions</h3>

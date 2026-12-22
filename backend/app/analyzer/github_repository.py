@@ -1,7 +1,7 @@
 """Download bounded public GitHub ZIP snapshots, without executing repository code."""
 from contextlib import contextmanager
 from io import BytesIO
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import stat
 import tempfile
@@ -58,7 +58,9 @@ def extract_python_snapshot(data, destination):
                 parts = PurePosixPath(item.filename).parts
                 if (item.is_dir() or len(parts) < 2 or ".." in parts
                     or item.filename.startswith(("/", "\\")) or "\\" in item.filename
-                    or any(":" in part for part in parts)
+                    or any(":" in part or any(ord(c)<32 for c in part)
+                           or part.endswith((" ", ".")) or PureWindowsPath(part).is_reserved()
+                           for part in parts)
                     or stat.S_ISLNK(item.external_attr >> 16)):
                     continue
                 relative = parts[1:]

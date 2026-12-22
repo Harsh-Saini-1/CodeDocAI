@@ -4,7 +4,8 @@ import Dashboard from './pages/Dashboard';
 import AnalyzeRepository from './pages/AnalyzeRepository';
 import GenerateDocumentation from './pages/GenerateDocumentation';
 import DocumentationHistory from './pages/DocumentationHistory';
-import ProjectSummary from './pages/ProjectSummary';
+import { lazy, Suspense } from 'react';
+const ProjectSummary = lazy(() => import('./pages/ProjectSummary'));
 import ApiStatus from './pages/ApiStatus';
 
 export default function App() {
@@ -16,7 +17,7 @@ export default function App() {
           <Route path="/analyze" element={<AnalyzeRepository />} />
           <Route path="/generate" element={<GenerateDocumentation />} />
           <Route path="/history" element={<DocumentationHistory />} />
-          <Route path="/summary" element={<ProjectSummary />} />
+          <Route path="/summary" element={<Suspense fallback={<p>Loading charts...</p>}><ProjectSummary /></Suspense>} />
           <Route path="/status" element={<ApiStatus />} />
         </Route>
       </Routes>

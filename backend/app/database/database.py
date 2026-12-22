@@ -1,68 +1,98 @@
-
+import json
+import os
 import sqlite3
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
-
-# Database location
 DATABASE_PATH = Path(__file__).resolve().parent / "codedocai.db"
+tenant = ContextVar("tenant", default="local")
+
+
+def postgres():
+    return bool(os.getenv("DATABASE_URL"))
 
 
 def get_connection():
-    """Create and return a SQLite database connection."""
+    if postgres():
+        import psycopg
+        from psycopg.rows import dict_row
 
-    connection = sqlite3.connect(DATABASE_PATH)
+        return psycopg.connect(
+            os.environ["DATABASE_URL"],
+            row_factory=dict_row,
+            connect_timeout=8,
+            prepare_threshold=None,
+        )
+    db = sqlite3.connect(DATABASE_PATH, timeout=10)
+    db.row_factory = sqlite3.Row
+    return db
 
-    connection.row_factory = sqlite3.Row
 
-    return connection
+@contextmanager
+def transaction(lock=False, initialize=False):
+    db = get_connection()
+    try:
+        if postgres():
+            if initialize:
+                db.execute("CREATE SCHEMA IF NOT EXISTS codedocai")
+            db.execute("SET LOCAL search_path TO codedocai")
+            if lock:
+                db.execute("SELECT pg_advisory_xact_lock(815207)")
+        elif lock:
+            db.execute("BEGIN IMMEDIATE")
+
+        def query(sql, args=()):
+            return db.execute(sql.replace("?", "%s") if postgres() else sql, args)
+
+        yield query
+        db.commit()
+    finally:
+        db.close()
 
 
 def initialize_database():
-    """Create the documentation table if it doesn't exist."""
+    identity = "BIGSERIAL" if postgres() else "INTEGER"
+    with transaction(lock=True, initialize=True) as q:
+        q(f"""CREATE TABLE IF NOT EXISTS documentation (
+            id {identity} PRIMARY KEY, repository TEXT NOT NULL,
+            file_path TEXT NOT NULL, function_name TEXT NOT NULL,
+            line_number INTEGER, docstring TEXT NOT NULL,
+            validation_result TEXT, verification_result TEXT,
+            revision_attempts INTEGER DEFAULT 0, final_status TEXT,
+            quality_status TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""")
+        cols = [d[0] for d in q("SELECT * FROM documentation LIMIT 0").description]
+        if "owner_id" not in cols:
+            q(
+                "ALTER TABLE documentation ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'"
+            )
+        q("CREATE INDEX IF NOT EXISTS doc_owner ON documentation(owner_id,id)")
+        q("""CREATE TABLE IF NOT EXISTS reviews (
+            owner_id TEXT, digest TEXT, result TEXT NOT NULL,
+            PRIMARY KEY(owner_id,digest))""")
+        q("""CREATE TABLE IF NOT EXISTS jobs (
+            id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, created BIGINT NOT NULL,
+            kind TEXT NOT NULL, units INTEGER NOT NULL, payload TEXT NOT NULL,
+            state TEXT NOT NULL, result TEXT, phase TEXT)""")
+        q("CREATE INDEX IF NOT EXISTS job_owner ON jobs(owner_id,created)")
 
-    connection = get_connection()
 
-    cursor = connection.cursor()
+def cached_review(digest):
+    with transaction() as q:
+        row = q(
+            "SELECT result FROM reviews WHERE owner_id=? AND digest=?",
+            (tenant.get(), digest),
+        ).fetchone()
+        return json.loads(row["result"]) if row else None
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS documentation (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
 
-            repository TEXT NOT NULL,
-
-            file_path TEXT NOT NULL,
-
-            function_name TEXT NOT NULL,
-
-            line_number INTEGER,
-
-            docstring TEXT NOT NULL,
-
-            validation_result TEXT,
-
-            verification_result TEXT,
-
-            revision_attempts INTEGER DEFAULT 0,
-
-            final_status TEXT,
-
-            quality_status TEXT,
-
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+def store_review(digest, result):
+    with transaction() as q:
+        q(
+            "INSERT INTO reviews VALUES (?,?,?) ON CONFLICT DO NOTHING",
+            (tenant.get(), digest, json.dumps(result)),
         )
-    """)
-
-    connection.commit()
-
-    connection.close()
-
-
-if __name__ == "__main__":
-    initialize_database()
-    print("CodeDocAI database initialized successfully!")
-
-
-import json
 
 
 def save_documentation(
@@ -75,102 +105,59 @@ def save_documentation(
     verification_result,
     revision_attempts,
     final_status,
-    quality_status
+    quality_status,
 ):
     """Save generated documentation and its review results."""
 
-    connection = get_connection()
-
-    try:
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            INSERT INTO documentation (
+    with transaction() as q:
+        return q(
+            """INSERT INTO documentation (
+            owner_id,repository,file_path,function_name,line_number,docstring,
+            validation_result,verification_result,revision_attempts,final_status,quality_status)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id""",
+            (
+                tenant.get(),
                 repository,
                 file_path,
                 function_name,
                 line_number,
                 docstring,
-                validation_result,
-                verification_result,
+                json.dumps(validation_result),
+                json.dumps(verification_result),
                 revision_attempts,
                 final_status,
-                quality_status
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            repository,
-            file_path,
-            function_name,
-            line_number,
-            docstring,
-            json.dumps(validation_result),
-            json.dumps(verification_result),
-            revision_attempts,
-            final_status,
-            quality_status
-        ))
+                quality_status,
+            ),
+        ).fetchone()["id"]
 
-        connection.commit()
 
-        return cursor.lastrowid
+def get_documentation_history(repository=None, status=None):
+    sql = "SELECT * FROM documentation WHERE owner_id=?"
+    args = [tenant.get()]
+    if repository:
+        sql += " AND repository=?"
+        args.append(repository)
+    if status:
+        sql += " AND final_status=?"
+        args.append(status)
+    with transaction() as q:
+        return [dict(r) for r in q(sql + " ORDER BY id DESC LIMIT 250", args)]
 
-    finally:
-        connection.close()
-
-def get_documentation_history():
-    """Retrieve all saved documentation records."""
-
-    connection = get_connection()
-
-    try:
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            SELECT * FROM documentation
-            ORDER BY created_at DESC
-        """)
-
-        records = cursor.fetchall()
-
-        return [dict(record) for record in records]
-
-    finally:
-        connection.close()
 
 def get_documentation_summary(repository=None):
-    """Return documentation statistics."""
-
-    connection = get_connection()
-
-    try:
-        cursor = connection.cursor()
-
-        query = """
-            SELECT
-                COUNT(*) AS total_functions,
-                COALESCE(SUM(CASE WHEN final_status = 'approved'
-                    THEN 1 ELSE 0 END), 0) AS approved_functions,
-
-                COALESCE(SUM(CASE WHEN final_status = 'needs_revision'
-                    THEN 1 ELSE 0 END), 0) AS needs_revision,
-                COALESCE(AVG(json_extract(
-                    verification_result, '$.quality_score'
-                )), 0) AS average_quality_score
-            FROM documentation
-        """
-
-        params = ()
-
-        if repository:
-            query += " WHERE repository = ?"
-            params = (repository,)
-
-        cursor.execute(query, params)
-
-        result = cursor.fetchone()
-
-        return dict(result)
-
-    finally:
-        connection.close()
+    score = (
+        "(verification_result::json->>'quality_score')::float"
+        if postgres()
+        else "json_extract(verification_result,'$.quality_score')"
+    )
+    sql = f"""SELECT COUNT(*) AS total_functions,
+        COUNT(CASE WHEN final_status='approved' THEN 1 END) AS approved_functions,
+        COUNT(CASE WHEN final_status='needs_revision' THEN 1 END) AS needs_revision,
+        COALESCE(AVG({score}),0) AS average_quality_score
+        FROM documentation WHERE owner_id=?"""
+    args = [tenant.get()]
+    if repository:
+        sql += " AND repository=?"
+        args.append(repository)
+    with transaction() as q:
+        return dict(q(sql, args).fetchone())

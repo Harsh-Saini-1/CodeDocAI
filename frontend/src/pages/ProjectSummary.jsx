@@ -117,7 +117,7 @@ export default function ProjectSummary() {
             <MetricCard title="Approved" value={summary.approved_functions} icon={CheckCircle2} color="emerald" />
             <MetricCard title="Needs Revision" value={summary.needs_revision} icon={AlertTriangle} color="amber" />
             <MetricCard
-              title="Avg Quality Score"
+              title="Avg model score"
               value={formatScore(summary.average_quality_score)}
               subtitle="Out of 100"
               icon={TrendingUp}

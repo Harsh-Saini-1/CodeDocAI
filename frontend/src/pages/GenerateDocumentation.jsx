@@ -12,6 +12,7 @@ export default function GenerateDocumentation() {
   const [maxItems, setMaxItems] = useState(3);
   const [fileType, setFileType] = useState('all');
 
+  const [phase,setPhase] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
@@ -29,6 +30,7 @@ export default function GenerateDocumentation() {
     }
 
     submittingRef.current = true;
+    setPhase('Submitting…');
     setLoading(true);
     setError(null);
     setResult(null);
@@ -40,7 +42,7 @@ export default function GenerateDocumentation() {
         includeExisting,
         maxItems: parsedMax,
         fileType,
-      });
+      }, setPhase);
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -159,7 +161,7 @@ export default function GenerateDocumentation() {
         <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-6 flex flex-col items-center gap-4">
           <Loader2 className="w-10 h-10 animate-spin text-violet-400" />
           <div className="text-center">
-            <p className="text-sm font-medium text-violet-300">Generating and verifying documentation...</p>
+            <p className="text-sm font-medium text-violet-300">{phase}</p>
             <p className="text-xs text-slate-500 mt-1">
               The AI agents are analyzing your code, generating docstrings, verifying accuracy, and revising as needed.
               This may take a few minutes depending on the number of functions.
@@ -179,6 +181,7 @@ export default function GenerateDocumentation() {
             <div>
               <p className="text-xs text-slate-400 uppercase tracking-wide font-semibold">Repository</p>
               <p className="text-sm font-medium text-slate-200 mt-0.5">{result.repository}</p>
+              {result.usage && <p className="text-xs text-slate-400">{result.usage.model} · {result.usage.calls} calls · {result.usage.tokens} reported tokens · {result.usage.latency_ms} ms</p>}
             </div>
             <div>
               <p className="text-xs text-slate-400 uppercase tracking-wide font-semibold">Generated</p>

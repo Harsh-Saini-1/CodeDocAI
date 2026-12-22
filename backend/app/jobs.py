@@ -1,0 +1,110 @@
+import json
+import logging
+import time
+import uuid
+
+from fastapi import HTTPException
+
+from app.database.database import tenant, transaction
+
+
+def reserve(kind, request, queued):
+    units = request.max_items if kind == "generate" else 0
+    now = int(time.time())
+    key = uuid.uuid4().hex
+    owner = tenant.get()
+    with transaction(lock=True) as q:
+        row = q(
+            """SELECT COUNT(*) AS total, SUM(units) AS used,
+            COUNT(CASE WHEN created>=? THEN 1 END) AS recent,
+            COUNT(CASE WHEN state IN ('queued','running') THEN 1 END) AS active
+            FROM jobs WHERE owner_id=? AND created>=?""",
+            (now - 60, owner, now - 86400),
+        ).fetchone()
+        if (
+            row["recent"] >= 5
+            or row["active"] >= 2
+            or row["total"] >= 50
+            or (row["used"] or 0) + units > 20
+        ):
+            raise HTTPException(
+                429,
+                "Scan limit reached. Allow two active jobs, five starts per minute, 50 scans and 20 requested AI functions per 24 hours.",
+            )
+        q(
+            "INSERT INTO jobs(id,owner_id,created,kind,units,payload,state) VALUES(?,?,?,?,?,?,?)",
+            (
+                key,
+                owner,
+                now,
+                kind,
+                units,
+                request.model_dump_json(),
+                "queued" if queued else "running",
+            ),
+        )
+    return key
+
+
+def phase(key, value):
+    with transaction() as q:
+        q(
+            "UPDATE jobs SET phase=? WHERE id=? AND owner_id=?",
+            (value, key, tenant.get()),
+        )
+
+
+def finish(key, result, state="complete"):
+    with transaction() as q:
+        q(
+            "UPDATE jobs SET state=?,result=?,phase=NULL WHERE id=? AND owner_id=?",
+            (state, json.dumps(result), key, tenant.get()),
+        )
+
+
+def history(key=None):
+    with transaction() as q:
+        if key:
+            row = q(
+                "SELECT id,state,phase,result FROM jobs WHERE id=? AND owner_id=?",
+                (key, tenant.get()),
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "Unknown job.")
+            return dict(row, result=json.loads(row["result"] or "null"))
+        rows = q(
+            "SELECT id,state,created,kind,payload FROM jobs WHERE owner_id=? ORDER BY created DESC LIMIT 12",
+            (tenant.get(),),
+        )
+        return [
+            {
+                "id": r["id"],
+                "state": r["state"],
+                "created": r["created"],
+                "kind": r["kind"],
+                "repo": json.loads(r["payload"])["repo_path"],
+            }
+            for r in rows
+        ]
+
+
+def worker(stop, run):
+    while not stop.is_set():
+        try:
+            with transaction(lock=True) as q:
+                row = q(
+                    "SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1"
+                ).fetchone()
+                if row:
+                    q("UPDATE jobs SET state='running' WHERE id=?", (row["id"],))
+            if not row:
+                stop.wait(1)
+                continue
+            tenant.set(row["owner_id"])
+            try:
+                run(row["id"], row["kind"], json.loads(row["payload"]))
+            except HTTPException:
+                pass
+        except Exception:
+            logging.getLogger(__name__).exception("Queue worker failed")
+            stop.wait(3)

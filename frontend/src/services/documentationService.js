@@ -1,11 +1,11 @@
-import { apiFetch } from './api';
+import { apiFetch, startJob } from './api';
 
 /**
  * Generate documentation for a repository.
  * POST /api/documentation/generate
  */
-export async function generateDocumentation({ repoPath, consent, includeExisting, maxItems, fileType }) {
-  return apiFetch('/api/documentation/generate', {
+export async function generateDocumentation({ repoPath, consent, includeExisting, maxItems, fileType }, onProgress) {
+  return startJob('generate', {
     method: 'POST',
     body: JSON.stringify({
       repo_path: repoPath,
@@ -14,7 +14,7 @@ export async function generateDocumentation({ repoPath, consent, includeExisting
       max_items: maxItems,
       file_type: fileType,
     }),
-  });
+  }, onProgress);
 }
 
 /**

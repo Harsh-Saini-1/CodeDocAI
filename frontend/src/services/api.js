@@ -1,3 +1,4 @@
+import { auth } from './auth';
 // Centralized API service layer
 // All requests go through this module; never hardcode URLs in components.
 
@@ -29,11 +30,13 @@ function parseFastAPIError(status, data) {
 export async function apiFetch(path, options = {}) {
   const url = `${BASE_URL}${path}`;
 
+  const token = auth && (await auth.getSession()).data.session?.access_token;
   let response;
   try {
     response = await fetch(url, {
-      headers: { 'Content-Type': 'application/json', ...options.headers },
       ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers,
+        ...(token ? {Authorization: 'Bearer '+token} : {}) },
     });
   } catch (networkError) {
     throw new Error(
@@ -56,3 +59,18 @@ export async function apiFetch(path, options = {}) {
 }
 
 export { BASE_URL };
+
+export async function pollJob(id,onProgress) {
+  for (;;) {
+    const job = await apiFetch('/api/jobs/'+encodeURIComponent(id));
+    if (job.state === 'failed') throw Error(job.result.detail);
+    if (job.state === 'complete') return job.result;
+    onProgress(job.phase || 'Waiting for worker…');
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+}
+
+export async function startJob(kind, options, onProgress) {
+  const job = await apiFetch('/api/jobs/'+kind,options);
+  return pollJob(job.id,onProgress);
+}

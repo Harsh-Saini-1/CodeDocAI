@@ -96,7 +96,7 @@ export default function DocumentationCard({ suggestion }) {
             )}
             {suggestion.verification?.quality_score != null && (
               <span className="text-blue-400">
-                Score: {formatScore(suggestion.verification.quality_score)}
+                Model score · {formatScore(suggestion.verification.quality_score)}
               </span>
             )}
             {suggestion.revision_attempts != null && (
@@ -124,14 +124,29 @@ export default function DocumentationCard({ suggestion }) {
         </div>
       </div>
 
-      {/* Docstring */}
+      {suggestion.issue_type && <div className="space-y-2 text-xs">
+        <p className="text-amber-300 capitalize">{suggestion.severity} · {suggestion.issue_type} {suggestion.cached && '· cached review'}</p>
+        <p className="text-slate-400">Before</p>
+        <pre className="whitespace-pre-wrap break-words bg-slate-950 rounded-lg p-3">{suggestion.original_docstring || 'No docstring'}</pre>
+        <p className="text-slate-400">Proposed docstring</p>
+      </div>}
       {suggestion.docstring && (
         <pre className="text-xs text-slate-300 bg-slate-900/60 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap font-mono leading-relaxed border border-slate-700/40">
           {`"""\n${suggestion.docstring}\n"""`}
         </pre>
       )}
 
-      {/* Expanded details */}
+      {suggestion.patch && <details className="text-sm">
+        <summary className="cursor-pointer text-blue-300">Review patch</summary>
+        <pre className="my-3 text-xs bg-slate-950 p-4 overflow-auto">{suggestion.patch}</pre>
+        <button className="rounded-lg px-3 py-2 bg-blue-600 text-white" onClick={()=>{
+          const link=document.createElement('a');
+          link.href=URL.createObjectURL(new Blob([suggestion.patch],{type:'text/plain'}));
+          link.download=suggestion.function+'-'+suggestion.line+'.patch';
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+        }}>Approve and download patch</button>
+      </details>}
       {expanded && (
         <div>
           <ValidationDetails validation={suggestion.validation} />

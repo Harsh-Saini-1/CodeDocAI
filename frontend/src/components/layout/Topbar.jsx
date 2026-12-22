@@ -1,4 +1,5 @@
-import { Menu, RefreshCw, User } from 'lucide-react';
+import { auth } from '../../services/auth';
+import { Menu, RefreshCw } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
 
@@ -48,10 +49,11 @@ export default function Topbar({ onMenuClick }) {
         <RefreshCw className="w-3 h-3" />
       </button>
 
-      {/* Profile placeholder */}
-      <button className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center">
-        <User className="w-4 h-4 text-white" />
-      </button>
+      <button className="text-xs text-slate-300 hover:text-white" onClick={async () => {
+        if (auth) await auth.signOut({scope:'local'});
+        sessionStorage.removeItem('demo');
+        window.location.assign('/');
+      }}>{auth ? 'Sign out' : 'Exit demo'}</button>
     </header>
   );
 }

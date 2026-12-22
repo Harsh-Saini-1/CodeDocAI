@@ -1,3 +1,4 @@
+import { Coverage } from '../components/Scans';
 import { useState } from 'react';
 import { FolderSearch, AlertCircle, Files, FunctionSquare, Box, FileCode } from 'lucide-react';
 import Loading from '../components/common/Loading';
@@ -9,6 +10,7 @@ import { analyzeRepository } from '../services/repositoryService';
 export default function AnalyzeRepository() {
   const [repoPath, setRepoPath] = useState('');
   const [fileType, setFileType] = useState('all');
+  const [phase,setPhase] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
@@ -17,12 +19,13 @@ export default function AnalyzeRepository() {
     e.preventDefault();
     if (!repoPath.trim()) return;
 
+    setPhase('Submitting…');
     setLoading(true);
     setError(null);
     setResult(null);
 
     try {
-      const data = await analyzeRepository(repoPath.trim(), fileType);
+      const data = await analyzeRepository(repoPath.trim(), fileType, setPhase);
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -96,7 +99,7 @@ export default function AnalyzeRepository() {
       </form>
 
       {/* Loading */}
-      {loading && <Loading message="Scanning repository..." />}
+      {loading && <Loading message={phase} />}
 
       {/* Error */}
       {error && <ErrorMessage message={error} />}
@@ -139,7 +142,7 @@ export default function AnalyzeRepository() {
             />
           </div>
 
-          {/* Detailed summary */}
+          <Coverage result={result}/>
           {result.summary && (
             <div className="rounded-xl border border-slate-700/50 bg-slate-800/50 p-4">
               <h4 className="text-sm font-semibold text-slate-300 mb-3">Summary Details</h4>

@@ -1,4 +1,5 @@
 """One server-side Gemini client shared by all documentation agents."""
+from contextvars import ContextVar
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 DEFAULT_MODEL = "gemini-3.8-flash"
+metrics = ContextVar("metrics",default=None)
 LOG = logging.getLogger(__name__)
 MAX_PROMPT_CHARS = 100_000
 
@@ -78,6 +80,11 @@ def generate_text(prompt, model=None, *, json_output=False, temperature=0.0):
     except (KeyError, IndexError, TypeError, AttributeError):
         raise ValueError("Gemini did not return a usable response.") from None
     usage = result.get("usageMetadata", {})
+    totals=metrics.get()
+    if totals is not None:
+        totals["calls"]+=1
+        totals["latency_ms"]+=round((time.monotonic()-started)*1000)
+        totals["tokens"]+=usage.get("totalTokenCount") or 0
     LOG.info("gemini model=%s input_tokens=%s output_tokens=%s latency_ms=%d",
              model, usage.get("promptTokenCount"), usage.get("candidatesTokenCount"),
              (time.monotonic() - started) * 1000)
