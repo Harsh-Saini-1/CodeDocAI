@@ -65,7 +65,9 @@ def generate_text(prompt, model=None, *, json_output=False, temperature=0.0):
             429: "Gemini quota or rate limit reached. Try again later.",
         }
         raise LLMError(messages.get(exc.code, "Gemini service is unavailable.")) from None
-    except (URLError, TimeoutError, OSError):
+    except TimeoutError:
+        raise LLMError("Gemini timed out after 60 seconds. Try one function later. No automatic retry was made.") from None
+    except (URLError, OSError):
         raise LLMError("Could not reach Gemini. Try again later.") from None
     except (ValueError, TypeError):
         raise LLMError("Gemini returned an unreadable response.") from None

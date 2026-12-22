@@ -58,3 +58,17 @@ def test_api_analyze_mock_snapshot(tmp_path, monkeypatch):
         assert r.status_code == 200
         assert r.json()["repository"] == "a/b"
         assert r.json()["summary"]["undocumented_functions"] == 1
+
+
+def test_timeout_does_not_retry(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    attempts = []
+
+    def slow(request, timeout):
+        attempts.append(timeout)
+        raise TimeoutError()
+
+    monkeypatch.setattr(llm_client, "urlopen", slow)
+    with pytest.raises(llm_client.LLMError, match="timed out"):
+        llm_client.generate_text("synthetic")
+    assert attempts == [60]

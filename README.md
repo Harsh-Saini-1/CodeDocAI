@@ -78,3 +78,10 @@ npm.cmd run build
 ~~~
 
 Git must be on PATH for patch tests. Set TEST_DATABASE_URL only to a disposable PostgreSQL database to include both PostgreSQL tests. They create schema and rows and run startup recovery. The other tests use temporary SQLite files. Gemini, Supabase and GitHub requests are simulated in automated tests. The live public scan is a separate smoke check.
+## Restarting this Windows development setup
+
+The authenticated local setup uses Supabase Auth, a loopback PostgreSQL cluster under %LOCALAPPDATA%\CodeDocAI\postgres on port 55439, and the model selected in backend/.env. The separate SQLite demo is still available on a clean checkout. The local database and its credentials are specific to this PC. Keep the admin-password file under %LOCALAPPDATA%\CodeDocAI private.
+
+Run .\start.ps1 from backend to start the existing local database when needed and launch the API. Run npm.cmd run dev -- --host 127.0.0.1 from frontend. Include http://127.0.0.1:5173/ in the Supabase redirect allowlist for local email confirmation.
+
+For an optional live pipeline check, run .\.venv\Scripts\python smoke_gemini.py --live from backend after verifying free-tier eligibility. It tests one missing and one stale docstring, may make up to 12 provider calls, and uses a temporary database. Approval and patch availability are smoke checks. Read the generated text to assess correctness.

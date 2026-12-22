@@ -32,7 +32,7 @@ export default function Access({ children }) {
       }
       const details = Object.fromEntries(new FormData(event.currentTarget));
       const signup = event.nativeEvent.submitter?.value === 'signup';
-      const {data,error} = signup ? await auth.signUp(details) : await auth.signInWithPassword(details);
+      const {data,error} = signup ? await auth.signUp({ ...details, options: { emailRedirectTo: window.location.origin + '/' } }) : await auth.signInWithPassword(details);
       if (error) throw error;
       if (!data.session) setMessage('Check your email to confirm your account.');
     } catch (e) { setMessage(e.message); }
