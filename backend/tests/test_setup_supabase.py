@@ -30,3 +30,19 @@ def test_pooler_target_is_restricted():
                     ),
                 }
             )
+
+
+def test_pooler_host_with_direct_password():
+    config = {
+        "SUPABASE_URL": "https://testref.supabase.co",
+        "DATABASE_URL": "postgresql://postgres:p@ss@db.testref.supabase.co:5432/postgres",
+        "SUPABASE_POOLER_HOST": "aws-0-example.pooler.supabase.com",
+    }
+    opts = project_connection(config)
+    assert opts["user"] == "postgres.testref"
+    assert opts["password"] == "p@ss"
+    assert opts["host"] == config["SUPABASE_POOLER_HOST"]
+    with pytest.raises(ValueError):
+        project_connection(dict(config, SUPABASE_POOLER_HOST="other.invalid"))
+    with pytest.raises(ValueError):
+        project_connection(dict(config, SUPABASE_URL="https://other.supabase.co"))

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, quote
 
 import certifi
 import psycopg
@@ -25,7 +25,24 @@ def project_connection(config):
     ):
         raise ValueError("Use the project's HTTPS Supabase URL.")
     ref = project.hostname.split(".")[0]
-    dest = urlsplit(config["SUPABASE_SETUP_URL"])
+    setup = config.get("SUPABASE_SETUP_URL")
+    if not setup:
+        direct = urlsplit(config.get("DATABASE_URL", ""))
+        host = config.get("SUPABASE_POOLER_HOST", "")
+        if (
+            direct.scheme not in {"postgres", "postgresql"}
+            or direct.hostname != f"db.{ref}.supabase.co"
+            or direct.username != "postgres"
+            or direct.port != 5432
+            or direct.path != "/postgres"
+            or not direct.password
+            or direct.fragment
+            or not re.fullmatch(r"[a-z0-9-]+\.pooler\.supabase\.com", host)
+        ):
+            raise ValueError("Check direct project URI and session pooler hostname.")
+        password = quote(unquote(direct.password), safe="")
+        setup = f"postgresql://postgres.{ref}:{password}@{host}:5432/postgres"
+    dest = urlsplit(setup)
     if (
         dest.scheme not in {"postgres", "postgresql"}
         or dest.port != 5432
@@ -111,11 +128,12 @@ def main():
     print("Dedicated role, schema and RLS verified.")
     if args.activate:
         previous = config.get("DATABASE_URL")
-        if previous and previous != url:
+        if previous and previous != url and urlsplit(previous).hostname in {"localhost", "127.0.0.1", "::1"}:
             set_key(ENV, "PREVIOUS_DATABASE_URL", previous)
         set_key(ENV, "DATABASE_URL", url)
         unset_key(ENV, "SUPABASE_PENDING_URL")
-        unset_key(ENV, "SUPABASE_SETUP_URL")
+        if "SUPABASE_SETUP_URL" in config:
+            unset_key(ENV, "SUPABASE_SETUP_URL")
         print("Backend connection updated. Restart API. No local history copied.")
 
 
