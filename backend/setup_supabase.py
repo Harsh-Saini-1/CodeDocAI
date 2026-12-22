@@ -7,7 +7,6 @@ import re
 import secrets
 from urllib.parse import urlsplit, unquote, quote
 
-import certifi
 import psycopg
 from psycopg import sql
 from dotenv import dotenv_values, set_key, unset_key
@@ -26,6 +25,8 @@ def project_connection(config):
         raise ValueError("Use the project's HTTPS Supabase URL.")
     ref = project.hostname.split(".")[0]
     setup = config.get("SUPABASE_SETUP_URL")
+    if not setup and (urlsplit(config.get("DATABASE_URL", "")).hostname or "").endswith(".pooler.supabase.com"):
+        setup = config["DATABASE_URL"]
     if not setup:
         direct = urlsplit(config.get("DATABASE_URL", ""))
         host = config.get("SUPABASE_POOLER_HOST", "")
@@ -63,7 +64,7 @@ def project_connection(config):
         password=unquote(dest.password),
         dbname="postgres",
         sslmode="verify-full",
-        sslrootcert=certifi.where(),
+        sslrootcert=db.SUPABASE_CA,
         connect_timeout=12,
     )
 

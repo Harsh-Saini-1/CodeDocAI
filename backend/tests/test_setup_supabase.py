@@ -46,3 +46,16 @@ def test_pooler_host_with_direct_password():
         project_connection(dict(config, SUPABASE_POOLER_HOST="other.invalid"))
     with pytest.raises(ValueError):
         project_connection(dict(config, SUPABASE_URL="https://other.supabase.co"))
+
+
+def test_existing_pooler_admin_uri():
+    from pathlib import Path
+    import ssl
+
+    options = project_connection({
+        "SUPABASE_URL": "https://testref.supabase.co",
+        "DATABASE_URL": "postgresql://postgres.testref:example@aws-0-example.pooler.supabase.com:5432/postgres",
+    })
+    assert options["sslmode"] == "verify-full"
+    assert Path(options["sslrootcert"]).is_file()
+    ssl.create_default_context(cafile=options["sslrootcert"])

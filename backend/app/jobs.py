@@ -1,11 +1,15 @@
 import json
 import logging
+import threading
 import time
 import uuid
 
 from fastapi import HTTPException
 
 from app.database.database import tenant, transaction, postgres
+
+
+_queued = threading.Event()
 
 
 def reserve(kind, request, queued):
@@ -43,6 +47,8 @@ def reserve(kind, request, queued):
                 "queued" if queued else "running",
             ),
         )
+    if queued:
+        _queued.set()
     return key
 
 
@@ -122,7 +128,8 @@ def worker(stop, run):
                         (row["id"], row["owner_id"]),
                     )
             if not row:
-                stop.wait(1)
+                _queued.wait(60)
+                _queued.clear()
                 continue
             token = tenant.set(row["owner_id"])
             try:

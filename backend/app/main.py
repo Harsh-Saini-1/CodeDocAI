@@ -33,6 +33,7 @@ async def lifespan(app):
         yield
     finally:
         stop.set()
+        jobs._queued.set()
         thread.join(timeout=2)
 
 

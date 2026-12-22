@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
+SUPABASE_CA = str(Path(__file__).with_name("prod-ca-2021.crt").resolve())
 DATABASE_PATH = Path(__file__).resolve().parent / "codedocai.db"
 tenant = ContextVar("tenant", default="local")
 
@@ -19,14 +20,13 @@ def get_connection():
         from psycopg.rows import dict_row
 
         from psycopg.conninfo import conninfo_to_dict
-        import certifi
 
         url = os.environ["DATABASE_URL"]
         options = conninfo_to_dict(url)
         tls = {}
         if options.get("host", "").endswith(".pooler.supabase.com"):
             tls["sslmode"] = "verify-full"
-            tls["sslrootcert"] = options.get("sslrootcert") or certifi.where()
+            tls["sslrootcert"] = options.get("sslrootcert") or SUPABASE_CA
         return psycopg.connect(
             url,
             **tls,

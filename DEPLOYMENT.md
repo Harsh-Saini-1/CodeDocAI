@@ -16,7 +16,9 @@ python setup_supabase.py --activate
 
 The script matches the project reference, verifies TLS, creates the restricted owner and private schema, migrates and checks forced RLS. Existing roles or schemas block fresh setup. If migration fails after provisioning, preserve SUPABASE_PENDING_URL and retry after fixing the issue. Activation saves a prior loopback connection as PREVIOUS_DATABASE_URL for rollback and removes the setup and pending URLs. Restart the API and check /health/ready. Local history stays in the old database. Never deploy the entire local environment file.
 
-If DATABASE_URL already contains the same project’s direct postgres administrator URI, set SUPABASE_POOLER_HOST to the session pooler hostname alone instead of adding SUPABASE_SETUP_URL. Run setup before starting the API. Activation replaces the administrator URI with the restricted login.
+If DATABASE_URL already contains the same projectâ€™s direct postgres administrator URI, set SUPABASE_POOLER_HOST to the session pooler hostname alone instead of adding SUPABASE_SETUP_URL. Run setup before starting the API. Activation replaces the administrator URI with the restricted login.
+
+Setup also accepts an existing project administrator session pooler URI in DATABASE_URL. Run setup with --activate before starting the server. The restricted URI replaces this credential. Supabase TLS verifies the hostname and uses the [Supabase root certificate](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) bundled under app/database. Review the CA when rotating certificates.
 
 For a live session check, temporarily set TEST_AUTH_EMAIL and TEST_AUTH_PASSWORD for a dedicated account in backend/.env. With the API on localhost port 8000 run python smoke_auth.py from backend. It tests password login, workspace access, logout and refresh rejection. Remove both credentials afterward. Missing credentials allow only the provider and unauthorized checks.
 
@@ -47,7 +49,7 @@ On existing installations use the current restricted schema owner. Keep codedoca
 | CORS_ORIGINS | Comma-separated exact frontend origins, no trailing slash |
 | GEMINI_API_KEY | Server secret. Omit for static-only scans |
 | GEMINI_MODEL | Available model, tested with gemini-3.1-flash-lite |
-| GEMINI_TIMEOUT_SECONDS | Default 60, bounded to 10Ã¢â‚¬â€œ150 |
+| GEMINI_TIMEOUT_SECONDS | Default 60, bounded to 10ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“150 |
 | PORT | Container listener, default 8000 |
 
 Frontend build variables are VITE_API_BASE_URL, VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. Only use an sb_publishable_ key. Never use a service role, database password or Gemini secret. Rebuild after changing the frontend values. Use the same Supabase project on both sides. Set the Supabase Site URL and allowed confirmation redirects to the exact app URL, including http://127.0.0.1:5173/ for local tests. Email autoconfirm is for controlled testing only. The browser must never decide whether a bearer token is valid.
